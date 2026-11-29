@@ -23,12 +23,16 @@ class _PartialUserSchemaWithoutId(BaseModel, frozen=True):
     email: str | MISSING
 
 
+class _PartialUserSchemaWithId(_PartialUserSchemaWithoutId, frozen=True):
+    id: UUID
+
+
 class _UserSchemaWithoutId(_PartialUserSchemaWithoutId, frozen=True):
     email: str
 
 
-class _UserSchemaWithId(_UserSchemaWithoutId, frozen=True):
-    id: UUID
+class _UserSchemaWithId(_UserSchemaWithoutId, _PartialUserSchemaWithId, frozen=True):
+    pass
 
 
 @final
