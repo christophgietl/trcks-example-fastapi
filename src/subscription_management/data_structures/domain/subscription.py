@@ -1,3 +1,4 @@
+# pyright: reportImportCycles=false
 import dataclasses
 from typing import TYPE_CHECKING, final
 
@@ -8,6 +9,7 @@ if TYPE_CHECKING:
         DO_NOT_UPDATE,
     )
     from subscription_management.data_structures.domain.product import Product
+    from subscription_management.data_structures.domain.user import User
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
@@ -32,6 +34,14 @@ class SubscriptionUpdate(_SubscriptionWithUserIdAndProductId):
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class SubscriptionWithProduct(_Subscription):
     is_active: bool
+    product: Product
+
+
+@final
+@dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
+class SubscriptionWithProductAndUser(_Subscription):
+    is_active: bool
+    user: User
     product: Product
 
 

@@ -18,9 +18,10 @@ from subscription_management.data_structures.domain.product import (
 )
 from subscription_management.data_structures.domain.subscription import (
     SubscriptionWithProduct,
-    SubscriptionWithUserIdAndProductId,
+    SubscriptionWithProductAndUser,
 )
 from subscription_management.data_structures.domain.user import (
+    User,
     UserWithSubscriptionsWithProducts,
 )
 
@@ -67,14 +68,14 @@ class SubscriptionModel(_BaseModel):
             product=self.product.to_product(),
         )
 
-    def to_subscription_with_user_id_and_product_id(
+    def to_subscription_with_product_and_user(
         self,
-    ) -> SubscriptionWithUserIdAndProductId:
-        return SubscriptionWithUserIdAndProductId(
+    ) -> SubscriptionWithProductAndUser:
+        return SubscriptionWithProductAndUser(
             id=self.id,
             is_active=self.is_active,
-            user_id=self.user_id,
-            product_id=self.product_id,
+            user=self.user.to_user(),
+            product=self.product.to_product(),
         )
 
 
@@ -87,6 +88,9 @@ class UserModel(_BaseModel):
         order_by=SubscriptionModel.id,
         passive_deletes=True,
     )
+
+    def to_user(self) -> User:
+        return User(id=self.id, email=self.email)
 
     def to_user_with_subscriptions_with_products(
         self,
