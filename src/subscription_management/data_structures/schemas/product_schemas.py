@@ -24,14 +24,20 @@ class _PartialProductSchemaWithoutId(BaseModel, frozen=True):
     status: ProductStatus | MISSING
 
 
+class _PartialProductSchemaWithId(_PartialProductSchemaWithoutId, frozen=True):
+    id: UUID
+
+
 class _ProductSchemaWithoutId(_PartialProductSchemaWithoutId, frozen=True):
     monthly_fee_in_euros: Annotated[Decimal, _FEE_IN_EUROS_FIELD]
     name: str
     status: ProductStatus
 
 
-class _ProductSchemaWithId(_ProductSchemaWithoutId, frozen=True):
-    id: UUID
+class _ProductSchemaWithId(
+    _ProductSchemaWithoutId, _PartialProductSchemaWithId, frozen=True
+):
+    pass
 
 
 @final

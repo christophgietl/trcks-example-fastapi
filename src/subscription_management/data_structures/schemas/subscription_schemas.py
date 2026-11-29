@@ -22,23 +22,52 @@ if TYPE_CHECKING:
     )
 
 
-class _PartialSubscriptionSchemaWithoutId(BaseModel, frozen=True):
+class _PartialSubscriptionSchemaWithoutIds(BaseModel, frozen=True):
     is_active: bool | MISSING
 
 
-class _SubscriptionSchemaWithoutId(_PartialSubscriptionSchemaWithoutId, frozen=True):
-    is_active: bool
+class _PartialSubscriptionSchemaWithForeignIds(
+    _PartialSubscriptionSchemaWithoutIds, frozen=True
+):
+    user_id: UUID | MISSING
+    product_id: UUID | MISSING
 
 
-class _SubscriptionSchemaWithId(_SubscriptionSchemaWithoutId, frozen=True):
+class _PartialSubscriptionSchemaWithSubscriptionId(
+    _PartialSubscriptionSchemaWithoutIds, frozen=True
+):
     id: UUID
 
 
-@final
-class PostSubscriptionRequest(_SubscriptionSchemaWithId, frozen=True):
+class _SubscriptionSchemaWithoutIds(_PartialSubscriptionSchemaWithoutIds, frozen=True):
+    is_active: bool
+
+
+class _SubscriptionSchemaWithForeignIds(
+    _SubscriptionSchemaWithoutIds, _PartialSubscriptionSchemaWithForeignIds, frozen=True
+):
     user_id: UUID
     product_id: UUID
 
+
+class _SubscriptionSchemaWithSubscriptionId(
+    _SubscriptionSchemaWithoutIds,
+    _PartialSubscriptionSchemaWithSubscriptionId,
+    frozen=True,
+):
+    pass
+
+
+class _SubscriptionSchemaWithIds(
+    _SubscriptionSchemaWithSubscriptionId,
+    _SubscriptionSchemaWithForeignIds,
+    frozen=True,
+):
+    pass
+
+
+@final
+class PostSubscriptionRequest(_SubscriptionSchemaWithIds, frozen=True):
     def to_subscription_with_user_id_and_product_id(
         self,
     ) -> SubscriptionWithUserIdAndProductId:
@@ -51,7 +80,7 @@ class PostSubscriptionRequest(_SubscriptionSchemaWithId, frozen=True):
 
 
 @final
-class PutSubscriptionRequest(_PartialSubscriptionSchemaWithoutId, frozen=True):
+class PutSubscriptionRequest(_PartialSubscriptionSchemaWithForeignIds, frozen=True):
     is_active: bool | MISSING = MISSING
     user_id: UUID | MISSING = MISSING
     product_id: UUID | MISSING = MISSING
@@ -68,7 +97,7 @@ class PutSubscriptionRequest(_PartialSubscriptionSchemaWithoutId, frozen=True):
 
 
 @final
-class SubscriptionResponse(_SubscriptionSchemaWithId, frozen=True):
+class SubscriptionResponse(_SubscriptionSchemaWithSubscriptionId, frozen=True):
     product: ProductResponse
 
     @classmethod
