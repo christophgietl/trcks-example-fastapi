@@ -49,7 +49,7 @@ type SubscriptionRepositoryDep = Annotated[SubscriptionRepository, Depends()]
 @final
 @dataclass(frozen=True, kw_only=True, slots=True)
 class SubscriptionRepository:
-    _LOADER_OPTION: ClassVar[Final[LoaderOption]] = selectinload(
+    _PRODUCT_LOADER_OPTION: ClassVar[Final[LoaderOption]] = selectinload(
         SubscriptionModel.product
     )
     _USER_LOADER_OPTION: ClassVar[Final[LoaderOption]] = selectinload(
@@ -87,7 +87,7 @@ class SubscriptionRepository:
                 product_id=subscription.product_id,
             )
             .returning(SubscriptionModel)
-            .options(self._LOADER_OPTION)
+            .options(self._PRODUCT_LOADER_OPTION)
         )
         try:
             scalars = await self._session.scalars(statement=statement)
@@ -111,7 +111,7 @@ class SubscriptionRepository:
             delete(SubscriptionModel)
             .where(SubscriptionModel.id == id_)
             .returning(SubscriptionModel)
-            .options(self._LOADER_OPTION)
+            .options(self._PRODUCT_LOADER_OPTION)
         )
         subscription_model = await self._session.scalar(statement=statement)
         if subscription_model is None:
@@ -124,7 +124,7 @@ class SubscriptionRepository:
         subscription_model = await self._session.get(
             SubscriptionModel,
             id_,
-            options=(self._LOADER_OPTION, self._USER_LOADER_OPTION),
+            options=(self._PRODUCT_LOADER_OPTION, self._USER_LOADER_OPTION),
         )
         if subscription_model is None:
             return "failure", SubscriptionWithIdDoesNotExistError(id=id_)
@@ -133,7 +133,7 @@ class SubscriptionRepository:
     async def _read_subscriptions(self) -> tuple[SubscriptionModel, ...]:
         statement = (
             select(SubscriptionModel)
-            .options(self._LOADER_OPTION)
+            .options(self._PRODUCT_LOADER_OPTION)
             .order_by(SubscriptionModel.id)
         )
         scalars = await self._session.scalars(statement=statement)
@@ -151,7 +151,7 @@ class SubscriptionRepository:
                 product_id=subscription.product_id,
             )
             .returning(SubscriptionModel)
-            .options(self._LOADER_OPTION)
+            .options(self._PRODUCT_LOADER_OPTION)
         )
         subscription_model = await self._session.scalar(statement=statement)
         if subscription_model is None:
