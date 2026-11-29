@@ -33,37 +33,16 @@ class _PartialSubscriptionSchemaWithForeignIds(
     product_id: UUID | MISSING
 
 
-class _PartialSubscriptionSchemaWithSubscriptionId(
+class _SubscriptionSchemaWithSubscriptionId(
     _PartialSubscriptionSchemaWithoutIds, frozen=True
 ):
     id: UUID
-
-
-class _SubscriptionSchemaWithoutIds(_PartialSubscriptionSchemaWithoutIds, frozen=True):
     is_active: bool
 
 
-class _SubscriptionSchemaWithForeignIds(
-    _SubscriptionSchemaWithoutIds, _PartialSubscriptionSchemaWithForeignIds, frozen=True
-):
+class _SubscriptionSchemaWithIds(_SubscriptionSchemaWithSubscriptionId, frozen=True):
     user_id: UUID
     product_id: UUID
-
-
-class _SubscriptionSchemaWithSubscriptionId(
-    _SubscriptionSchemaWithoutIds,
-    _PartialSubscriptionSchemaWithSubscriptionId,
-    frozen=True,
-):
-    pass
-
-
-class _SubscriptionSchemaWithIds(
-    _SubscriptionSchemaWithSubscriptionId,
-    _SubscriptionSchemaWithForeignIds,
-    frozen=True,
-):
-    pass
 
 
 @final
