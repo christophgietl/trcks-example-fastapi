@@ -1,6 +1,6 @@
 # pyright: reportUninitializedInstanceVariable=false
 # See https://github.com/pydantic/pydantic/issues/10377#issuecomment-2342806423
-from typing import TYPE_CHECKING, Self, final
+from typing import Self, final
 from uuid import UUID
 
 from pydantic import MISSING, BaseModel
@@ -10,16 +10,12 @@ from subscription_management.data_structures.domain.do_not_update import (
 )
 from subscription_management.data_structures.domain.subscription import (
     SubscriptionUpdate,
+    SubscriptionWithProduct,
     SubscriptionWithUserIdAndProductId,
 )
 from subscription_management.data_structures.schemas.product_schemas import (
     ProductResponse,
 )
-
-if TYPE_CHECKING:
-    from subscription_management.data_structures.domain.subscription import (
-        SubscriptionWithProduct,
-    )
 
 
 class _PartialSubscriptionSchemaWithoutIds(BaseModel, frozen=True):
