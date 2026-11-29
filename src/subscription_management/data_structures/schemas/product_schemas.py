@@ -43,6 +43,18 @@ class PostProductRequest(_ProductSchemaWithId, frozen=True):
 
 
 @final
+class ProductResponse(_ProductSchemaWithId, frozen=True):
+    @classmethod
+    def from_product(cls, product: Product) -> Self:
+        return cls(
+            id=product.id,
+            monthly_fee_in_euros=product.monthly_fee_in_euros,
+            name=product.name,
+            status=product.status,
+        )
+
+
+@final
 class PutProductRequest(_PartialProductSchemaWithoutId, frozen=True):
     monthly_fee_in_euros: Annotated[Decimal, _FEE_IN_EUROS_FIELD] | MISSING = MISSING
     name: str | MISSING = MISSING
@@ -58,16 +70,4 @@ class PutProductRequest(_PartialProductSchemaWithoutId, frozen=True):
             ),
             name=DO_NOT_UPDATE if self.name is MISSING else self.name,
             status=DO_NOT_UPDATE if self.status is MISSING else self.status,
-        )
-
-
-@final
-class ProductResponse(_ProductSchemaWithId, frozen=True):
-    @classmethod
-    def from_product(cls, product: Product) -> Self:
-        return cls(
-            id=product.id,
-            monthly_fee_in_euros=product.monthly_fee_in_euros,
-            name=product.name,
-            status=product.status,
         )

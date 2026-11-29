@@ -73,6 +73,9 @@ must contain at least:
 
 - Sort methods case-insensitively in alphabetical order within each class.
 
+- Sort classes case-insensitively in alphabetical order within each module,
+  except that base classes precede their subclasses.
+
 - Place comments regarding implementation inside the respective function or class,
   not above it.
 
