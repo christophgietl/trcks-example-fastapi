@@ -1,36 +1,48 @@
 # pyright: reportUninitializedInstanceVariable=false
 # See https://github.com/pydantic/pydantic/issues/10377#issuecomment-2342806423
-from typing import TYPE_CHECKING, Self, final
+from typing import Self, final
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import MISSING, BaseModel
 
+from subscription_management.data_structures.domain.do_not_update import (
+    DO_NOT_UPDATE,
+)
 from subscription_management.data_structures.domain.subscription import (
+    SubscriptionUpdate,
+    SubscriptionWithProduct,
     SubscriptionWithUserIdAndProductId,
 )
 from subscription_management.data_structures.schemas.product_schemas import (
     ProductResponse,
 )
 
-if TYPE_CHECKING:
-    from subscription_management.data_structures.domain.subscription import (
-        SubscriptionWithProduct,
-    )
+
+class _PartialSubscriptionSchemaWithoutIds(BaseModel, frozen=True):
+    is_active: bool | MISSING
 
 
-class _SubscriptionSchemaWithoutId(BaseModel, frozen=True):
+class _PartialSubscriptionSchemaWithForeignIds(
+    _PartialSubscriptionSchemaWithoutIds, frozen=True
+):
+    user_id: UUID | MISSING
+    product_id: UUID | MISSING
+
+
+class _SubscriptionSchemaWithSubscriptionId(
+    _PartialSubscriptionSchemaWithoutIds, frozen=True
+):
+    id: UUID
     is_active: bool
 
 
-class _SubscriptionSchemaWithId(_SubscriptionSchemaWithoutId, frozen=True):
-    id: UUID
-
-
-@final
-class PostSubscriptionRequest(_SubscriptionSchemaWithId, frozen=True):
+class _SubscriptionSchemaWithIds(_SubscriptionSchemaWithSubscriptionId, frozen=True):
     user_id: UUID
     product_id: UUID
 
+
+@final
+class PostSubscriptionRequest(_SubscriptionSchemaWithIds, frozen=True):
     def to_subscription_with_user_id_and_product_id(
         self,
     ) -> SubscriptionWithUserIdAndProductId:
@@ -43,23 +55,24 @@ class PostSubscriptionRequest(_SubscriptionSchemaWithId, frozen=True):
 
 
 @final
-class PutSubscriptionRequest(_SubscriptionSchemaWithoutId, frozen=True):
-    user_id: UUID
-    product_id: UUID
+class PutSubscriptionRequest(_PartialSubscriptionSchemaWithForeignIds, frozen=True):
+    is_active: bool | MISSING = MISSING
+    user_id: UUID | MISSING = MISSING
+    product_id: UUID | MISSING = MISSING
 
-    def to_subscription_with_user_id_and_product_id(
-        self, id_: UUID
-    ) -> SubscriptionWithUserIdAndProductId:
-        return SubscriptionWithUserIdAndProductId(
+    def to_subscription_update(self, id_: UUID) -> SubscriptionUpdate:
+        return SubscriptionUpdate(
             id=id_,
-            is_active=self.is_active,
-            user_id=self.user_id,
-            product_id=self.product_id,
+            is_active=(DO_NOT_UPDATE if self.is_active is MISSING else self.is_active),
+            user_id=(DO_NOT_UPDATE if self.user_id is MISSING else self.user_id),
+            product_id=(
+                DO_NOT_UPDATE if self.product_id is MISSING else self.product_id
+            ),
         )
 
 
 @final
-class SubscriptionResponse(_SubscriptionSchemaWithId, frozen=True):
+class SubscriptionResponse(_SubscriptionSchemaWithSubscriptionId, frozen=True):
     product: ProductResponse
 
     @classmethod
