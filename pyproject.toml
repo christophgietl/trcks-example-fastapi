@@ -34,7 +34,7 @@ version = "0.0.0"
 entrypoint = "subscription_management.logic.main:app"
 
 [tool.importlinter]
-exclude_type_checking_imports = false
+exclude_type_checking_imports = true
 include_external_packages = true
 root_package = "subscription_management"
 
@@ -94,7 +94,6 @@ type = "forbidden"
 source_modules = ["*"]
 forbidden_modules = ["*"]
 ignore_imports = [
-    "** -> collections",
     "** -> contextlib",
     "** -> dataclasses",
     "** -> datetime",
