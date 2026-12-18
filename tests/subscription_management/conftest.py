@@ -1,13 +1,17 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from subscription_management.logic.database import create_and_initialize_async_engine
+from subscription_management.logic.database import (
+    create_and_initialize_async_engine,
+    create_async_session,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
     from pathlib import Path
+
+    from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 
 @pytest.fixture
@@ -26,5 +30,5 @@ async def engine(_database_url: str) -> AsyncGenerator[AsyncEngine]:
 
 @pytest.fixture
 async def session(engine: AsyncEngine) -> AsyncGenerator[AsyncSession]:
-    async with AsyncSession(engine, expire_on_commit=False) as session:
+    async with create_async_session(engine) as session:
         yield session

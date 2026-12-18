@@ -34,6 +34,10 @@ async def create_and_initialize_async_engine(url: str) -> AsyncEngine:
     return engine
 
 
+def create_async_session(engine: AsyncEngine) -> AsyncSession:
+    return AsyncSession(engine, expire_on_commit=False)
+
+
 async def get_async_engine() -> AsyncGenerator[AsyncEngine]:  # pragma: no cover
     engine = await create_and_initialize_async_engine(
         "sqlite+aiosqlite:///database.sqlite3"
@@ -49,7 +53,7 @@ async def get_async_session(engine: AsyncEngineDep) -> AsyncGenerator[AsyncSessi
 
     See: https://docs.sqlalchemy.org/en/20/orm/session_basics.html#when-do-i-construct-a-session-when-do-i-commit-it-and-when-do-i-close-it
     """
-    async with AsyncSession(engine, expire_on_commit=False) as session, session.begin():
+    async with create_async_session(engine) as session, session.begin():
         yield session
 
 
