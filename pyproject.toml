@@ -245,7 +245,7 @@ runtime-evaluated-decorators = [
 
 [tool.ruff.lint.per-file-ignores]
 "src/subscription_management/testing/helpers.py" = ["S101"]
-"tests/**" = ["INP001", "S101"]
+"tests/**" = ["INP001", "PLR0913", "PLR0917", "S101"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

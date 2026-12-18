@@ -11,7 +11,6 @@ from subscription_management.data_structures.domain.product import (
     ProductStatus,
 )
 from subscription_management.testing.helpers import (
-    insert_products,
     select_products,
     sorted_by_id,
     to_product_creation_request_json,
@@ -23,26 +22,18 @@ if TYPE_CHECKING:
     from httpx2 import AsyncClient
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from subscription_management.testing.helpers import ProductFactory
+
 
 async def test_create_product_adds_additional_product_to_database(
     client: AsyncClient,
+    product_factory: ProductFactory,
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("6.99"),
-            name="Product 1",
-            status="published",
-        ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("3.25"),
-            name="Product 2",
-            status="published",
-        ),
+        await product_factory(name="Product 1"),
+        await product_factory(name="Product 2"),
     )
-    await insert_products(session, *products)
 
     additional_product = Product(
         id=uuid7(),
@@ -63,15 +54,10 @@ async def test_create_product_adds_additional_product_to_database(
 
 async def test_create_product_with_existing_id_fails(
     client: AsyncClient,
+    product_factory: ProductFactory,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("5.99"),
-        name="Test Product",
-        status="published",
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product")
 
     conflicting_product = Product(
         id=product.id,
@@ -94,15 +80,10 @@ async def test_create_product_with_existing_id_fails(
 
 async def test_create_product_with_existing_name_fails(
     client: AsyncClient,
+    product_factory: ProductFactory,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("5.99"),
-        name="Test Product",
-        status="published",
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product")
 
     conflicting_product = Product(
         id=uuid7(),
@@ -125,21 +106,11 @@ async def test_create_product_with_existing_name_fails(
 
 async def test_delete_product_removes_draft_product_from_database(
     client: AsyncClient,
+    product_factory: ProductFactory,
     session: AsyncSession,
 ) -> None:
-    draft_product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("0.89"),
-        name="Product 1",
-        status="draft",
-    )
-    published_product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("0.69"),
-        name="Product 2",
-        status="published",
-    )
-    await insert_products(session, draft_product, published_product)
+    draft_product = await product_factory(name="Product 1", status="draft")
+    published_product = await product_factory(name="Product 2")
 
     response = await client.delete(f"/products/{draft_product.id}")
 
@@ -152,15 +123,10 @@ async def test_delete_product_removes_draft_product_from_database(
 
 async def test_delete_product_with_nonexistent_id_fails(
     client: AsyncClient,
+    product_factory: ProductFactory,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("2.99"),
-        name="Test Product",
-        status="published",
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product")
 
     nonexistent_product_id = uuid7()
     response = await client.delete(f"/products/{nonexistent_product_id}")
@@ -177,16 +143,11 @@ async def test_delete_product_with_nonexistent_id_fails(
 @pytest.mark.parametrize("product_status", ["published", "deprecated"])
 async def test_delete_product_with_non_draft_status_fails(
     client: AsyncClient,
+    product_factory: ProductFactory,
     product_status: ProductStatus,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("3.99"),
-        name="Test Product",
-        status=product_status,
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product", status=product_status)
 
     response = await client.delete(f"/products/{product.id}")
 
@@ -204,15 +165,9 @@ async def test_delete_product_with_non_draft_status_fails(
 
 async def test_read_product_by_id_returns_product(
     client: AsyncClient,
-    session: AsyncSession,
+    product_factory: ProductFactory,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("1.99"),
-        name="Test Product",
-        status="published",
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product")
 
     response = await client.get(f"/products/{product.id}")
 
@@ -222,15 +177,9 @@ async def test_read_product_by_id_returns_product(
 
 async def test_read_product_by_id_with_nonexistent_id_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    product_factory: ProductFactory,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("1.99"),
-        name="Test Product",
-        status="published",
-    )
-    await insert_products(session, product)
+    _ = await product_factory(name="Test Product")
 
     nonexistent_product_id = uuid7()
     response = await client.get(f"/products/{nonexistent_product_id}")
@@ -243,15 +192,9 @@ async def test_read_product_by_id_with_nonexistent_id_fails(
 
 async def test_read_product_by_name_returns_product(
     client: AsyncClient,
-    session: AsyncSession,
+    product_factory: ProductFactory,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("1.99"),
-        name="Test Product",
-        status="published",
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product")
 
     response = await client.get(f"/products/by-name/{product.name}")
 
@@ -261,15 +204,9 @@ async def test_read_product_by_name_returns_product(
 
 async def test_read_product_by_name_with_nonexistent_name_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    product_factory: ProductFactory,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("1.99"),
-        name="Test Product",
-        status="published",
-    )
-    await insert_products(session, product)
+    _ = await product_factory(name="Test Product")
 
     nonexistent_product_name = "Nonexistent Product"
     response = await client.get(f"/products/by-name/{nonexistent_product_name}")
@@ -282,23 +219,12 @@ async def test_read_product_by_name_with_nonexistent_name_fails(
 
 async def test_read_products_returns_all_products(
     client: AsyncClient,
-    session: AsyncSession,
+    product_factory: ProductFactory,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("4.99"),
-            name="Product 1",
-            status="published",
-        ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("2.99"),
-            name="Product 2",
-            status="published",
-        ),
+        await product_factory(name="Product 1"),
+        await product_factory(name="Product 2"),
     )
-    await insert_products(session, *products)
 
     response = await client.get("/products/")
 
@@ -320,23 +246,18 @@ async def test_read_products_returns_empty_list_when_no_products(
 @pytest.mark.parametrize("product_status", ["published", "deprecated"])
 async def test_update_product_cannot_change_non_status_attributes_of_published_product(
     client: AsyncClient,
-    session: AsyncSession,
+    product_factory: ProductFactory,
     product_status: ProductStatus,
+    session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("4.50"),
-        name="Test Product",
-        status=product_status,
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product", status=product_status)
 
-    product_update = {
-        "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
-        "name": "Updated Product",
-        "status": product.status,
-    }
-    response = await client.put(f"/products/{product.id}", json=product_update)
+    response = await client.put(
+        f"/products/{product.id}",
+        json=to_product_update_request_json(
+            dataclasses.replace(product, name="Updated Product")
+        ),
+    )
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {
@@ -352,23 +273,13 @@ async def test_update_product_cannot_change_non_status_attributes_of_published_p
 
 async def test_update_product_modifies_product_in_database(
     client: AsyncClient,
+    product_factory: ProductFactory,
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("1.00"),
-            name="Original Product",
-            status="draft",
-        ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("2.00"),
-            name="Other Product",
-            status="draft",
-        ),
+        await product_factory(name="Original Product", status="draft"),
+        await product_factory(name="Other Product", status="draft"),
     )
-    await insert_products(session, *products)
 
     updated_product = dataclasses.replace(
         products[0], name="Updated Product", status="published"
@@ -391,25 +302,18 @@ async def test_update_product_modifies_product_in_database(
 )
 async def test_update_product_status_forbidden_transitions_fail(
     client: AsyncClient,
-    session: AsyncSession,
+    product_factory: ProductFactory,
     initial_status: ProductStatus,
+    session: AsyncSession,
     target_status: ProductStatus,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("3.33"),
-        name="Test Product",
-        status=initial_status,
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product", status=initial_status)
 
     response = await client.put(
         f"/products/{product.id}",
-        json={
-            "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
-            "name": product.name,
-            "status": target_status,
-        },
+        json=to_product_update_request_json(
+            dataclasses.replace(product, status=target_status)
+        ),
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -426,31 +330,19 @@ async def test_update_product_status_forbidden_transitions_fail(
 
 async def test_update_product_with_existing_name_fails(
     client: AsyncClient,
+    product_factory: ProductFactory,
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("1.10"),
-            name="Original Product",
-            status="draft",
-        ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("1.20"),
-            name="Existing Product",
-            status="draft",
-        ),
+        await product_factory(name="Original Product", status="draft"),
+        await product_factory(name="Existing Product", status="draft"),
     )
-    await insert_products(session, *products)
 
     response = await client.put(
         f"/products/{products[0].id}",
-        json={
-            "monthly_fee_in_euros": str(products[0].monthly_fee_in_euros),
-            "name": products[1].name,
-            "status": products[0].status,
-        },
+        json=to_product_update_request_json(
+            dataclasses.replace(products[0], name=products[1].name)
+        ),
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -464,15 +356,10 @@ async def test_update_product_with_existing_name_fails(
 
 async def test_update_product_with_nonexistent_id_fails(
     client: AsyncClient,
+    product_factory: ProductFactory,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("5.55"),
-        name="Test Product",
-        status="published",
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product")
 
     nonexistent_product_id = uuid7()
     response = await client.put(
@@ -496,16 +383,11 @@ async def test_update_product_with_nonexistent_id_fails(
 @pytest.mark.parametrize("product_status", ["draft", "published", "deprecated"])
 async def test_update_product_without_changes_succeeds(
     client: AsyncClient,
-    session: AsyncSession,
+    product_factory: ProductFactory,
     product_status: ProductStatus,
+    session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("7.77"),
-        name="Test Product",
-        status=product_status,
-    )
-    await insert_products(session, product)
+    product = await product_factory(name="Test Product", status=product_status)
 
     response = await client.put(
         f"/products/{product.id}",

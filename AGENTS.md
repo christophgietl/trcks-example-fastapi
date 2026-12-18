@@ -118,6 +118,8 @@ uv run library-skills install --skill fastapi --yes
 - Assert on HTTP responses and, where applicable, database side effects.
 - Data-structure tests exercise ORM models directly
   (e.g. foreign key constraints and cascade deletes).
+- Seed the database with the factory fixtures from the root `conftest.py`
+  (i.e. `product_factory`, `user_factory`, and `subscription_factory`).
 - Test coverage must stay at 100% (`--cov-fail-under=100`).
 
 ## Documentation requirements

@@ -19,7 +19,7 @@ from subscription_management.logic.repositories.subscription_repository import (
 from subscription_management.logic.repositories.user_repository import UserRepository
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Coroutine, Iterable
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +32,14 @@ if TYPE_CHECKING:
 __docformat__ = "google"
 
 type _JsonObject = dict[str, object]
+
+type ProductFactory = Callable[..., Coroutine[None, None, Product]]
+
+type SubscriptionFactory = Callable[
+    ..., Coroutine[None, None, SubscriptionWithUserIdAndProductId]
+]
+
+type UserFactory = Callable[..., Coroutine[None, None, User]]
 
 
 def _get_id(json_object: _JsonObject) -> str:
