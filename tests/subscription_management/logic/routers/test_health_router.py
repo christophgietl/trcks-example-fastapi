@@ -7,7 +7,7 @@ if TYPE_CHECKING:
 
 
 async def test_read_health(client: AsyncClient) -> None:
-    response = await client.get("/health")
+    response = await client.get("/health/")
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["service"] == "trcks-example-fastapi"

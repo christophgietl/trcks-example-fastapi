@@ -20,7 +20,5 @@ async def client(engine: AsyncEngine) -> AsyncGenerator[AsyncClient]:
     app = create_app(dependency_overrides={get_async_engine: lambda: engine})
     async with LifespanManager(app) as manager:
         transport = ASGITransport(manager.app)
-        async with AsyncClient(
-            base_url="http://test", follow_redirects=True, transport=transport
-        ) as client:
+        async with AsyncClient(base_url="http://test", transport=transport) as client:
             yield client

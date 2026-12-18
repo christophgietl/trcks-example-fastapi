@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 @pytest.fixture
 def _database_url(tmp_path: Path) -> str:
-    file = tmp_path / "database.sqlite"
+    file = tmp_path / "database.sqlite3"
     return f"sqlite+aiosqlite:///{file}"
 
 
