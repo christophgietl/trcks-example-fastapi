@@ -19,27 +19,46 @@ from subscription_management.logic.repositories.subscription_repository import (
 from subscription_management.logic.repositories.user_repository import UserRepository
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Iterable
+    from collections.abc import Iterable
+    from decimal import Decimal
+    from typing import Protocol
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from subscription_management.data_structures.domain.product import Product
+    from subscription_management.data_structures.domain.product import (
+        Product,
+        ProductStatus,
+    )
     from subscription_management.data_structures.domain.subscription import (
         SubscriptionWithProduct,
         SubscriptionWithUserIdAndProductId,
     )
 
+    class ProductFactory(Protocol):
+        async def __call__(
+            self,
+            *,
+            monthly_fee_in_euros: Decimal = ...,
+            name: str = ...,
+            status: ProductStatus = ...,
+        ) -> Product: ...
+
+    class SubscriptionFactory(Protocol):
+        async def __call__(
+            self,
+            *,
+            is_active: bool = ...,
+            product: Product,
+            user: User,
+        ) -> SubscriptionWithUserIdAndProductId: ...
+
+    class UserFactory(Protocol):
+        async def __call__(self, *, email: str) -> User: ...
+
+
 __docformat__ = "google"
 
 type _JsonObject = dict[str, object]
-
-type ProductFactory = Callable[..., Coroutine[None, None, Product]]
-
-type SubscriptionFactory = Callable[
-    ..., Coroutine[None, None, SubscriptionWithUserIdAndProductId]
-]
-
-type UserFactory = Callable[..., Coroutine[None, None, User]]
 
 
 def _get_id(json_object: _JsonObject) -> str:
