@@ -1,7 +1,7 @@
-from contextlib import asynccontextmanager, closing
+from contextlib import closing
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
@@ -27,13 +27,24 @@ def _enable_foreign_keys_for_connection(connection: DBAPIConnection, _: object) 
         cursor.execute("PRAGMA foreign_keys=ON")
 
 
-def _get_async_engine(request: Request) -> AsyncEngine:  # pragma: no cover
-    return request.app.state.engine
+async def create_and_initialize_async_engine(url: str) -> AsyncEngine:
+    engine = create_async_engine(url, echo=True)
+    _enable_foreign_keys(engine)
+    await create_all_tables(engine)
+    return engine
 
 
-async def _get_async_session(
-    engine: _AsyncEngineDep,
-) -> AsyncGenerator[AsyncSession]:  # pragma: no cover
+async def get_async_engine() -> AsyncGenerator[AsyncEngine]:  # pragma: no cover
+    engine = await create_and_initialize_async_engine(
+        "sqlite+aiosqlite:///database.sqlite3"
+    )
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
+async def get_async_session(engine: AsyncEngineDep) -> AsyncGenerator[AsyncSession]:
     """Manages the complete lifecycle of the `AsyncSession`.
 
     See: https://docs.sqlalchemy.org/en/20/orm/session_basics.html#when-do-i-construct-a-session-when-do-i-commit-it-and-when-do-i-close-it
@@ -42,25 +53,7 @@ async def _get_async_session(
         yield session
 
 
-@asynccontextmanager
-async def async_engine_lifespan(
-    app: FastAPI,
-) -> AsyncGenerator[None]:  # pragma: no cover
-    engine = await create_and_initialize_async_engine()
-    app.state.engine = engine
-    yield
-    del app.state.engine
-    await engine.dispose()
-
-
-async def create_and_initialize_async_engine(
-    url: str = "sqlite+aiosqlite:///database.sqlite3",
-) -> AsyncEngine:
-    engine = create_async_engine(url, echo=True)
-    _enable_foreign_keys(engine)
-    await create_all_tables(engine)
-    return engine
-
-
-type _AsyncEngineDep = Annotated[AsyncEngine, Depends(_get_async_engine)]
-type AsyncSessionDep = Annotated[AsyncSession, Depends(_get_async_session)]
+type AsyncEngineDep = Annotated[
+    AsyncEngine, Depends(get_async_engine, scope="lifespan")
+]
+type AsyncSessionDep = Annotated[AsyncSession, Depends(get_async_session)]
