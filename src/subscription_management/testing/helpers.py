@@ -38,17 +38,9 @@ def _get_id(json_object: _JsonObject) -> str:
     return str(json_object["id"])
 
 
-def _get_subscription_repository(session: AsyncSession) -> SubscriptionRepository:
-    return SubscriptionRepository(
-        _session=session,
-        _product_repository=ProductRepository(_session=session),
-        _user_repository=UserRepository(_session=session),
-    )
-
-
 async def insert_products(session: AsyncSession, *products: Product) -> None:
     async with session.begin():
-        product_repository = ProductRepository(_session=session)
+        product_repository = make_product_repository(session)
         for product in products:
             result = await product_repository.create_product(product)
             assert result[0] == "success", result
@@ -58,7 +50,7 @@ async def insert_subscriptions(
     session: AsyncSession, *subscriptions: SubscriptionWithUserIdAndProductId
 ) -> None:
     async with session.begin():
-        subscription_repository = _get_subscription_repository(session)
+        subscription_repository = make_subscription_repository(session)
         for subscription in subscriptions:
             result = await subscription_repository.create_subscription(subscription)
             assert result[0] == "success", result
@@ -66,15 +58,31 @@ async def insert_subscriptions(
 
 async def insert_users(session: AsyncSession, *users: User) -> None:
     async with session.begin():
-        user_repository = UserRepository(_session=session)
+        user_repository = make_user_repository(session)
         for user in users:
             result = await user_repository.create_user(user)
             assert result[0] == "success", result
 
 
+def make_product_repository(session: AsyncSession) -> ProductRepository:
+    return ProductRepository(_session=session)
+
+
+def make_subscription_repository(session: AsyncSession) -> SubscriptionRepository:
+    return SubscriptionRepository(
+        _session=session,
+        _product_repository=make_product_repository(session),
+        _user_repository=make_user_repository(session),
+    )
+
+
+def make_user_repository(session: AsyncSession) -> UserRepository:
+    return UserRepository(_session=session)
+
+
 async def select_products(session: AsyncSession) -> tuple[Product, ...]:
     async with session.begin():
-        product_repository = ProductRepository(_session=session)
+        product_repository = make_product_repository(session)
         return await product_repository.read_products()
 
 
@@ -82,7 +90,7 @@ async def select_subscriptions(
     session: AsyncSession,
 ) -> tuple[SubscriptionWithProduct, ...]:
     async with session.begin():
-        subscription_repository = _get_subscription_repository(session)
+        subscription_repository = make_subscription_repository(session)
         return await subscription_repository.read_subscriptions()
 
 
@@ -90,7 +98,7 @@ async def select_users(
     session: AsyncSession,
 ) -> tuple[UserWithSubscriptionsWithProducts, ...]:
     async with session.begin():
-        user_repository = UserRepository(_session=session)
+        user_repository = make_user_repository(session)
         return await user_repository.read_users()
 
 

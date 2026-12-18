@@ -8,18 +8,20 @@ from subscription_management.data_structures.domain.product import Product
 from subscription_management.data_structures.domain.product_error import (
     ProductWithIdDoesNotExistError,
 )
-from subscription_management.logic.repositories.product_repository import (
-    ProductRepository,
-)
+from subscription_management.testing.helpers import make_product_repository
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from subscription_management.logic.repositories.product_repository import (
+        ProductRepository,
+    )
 
 
 class TestProductRepository:
     @pytest.fixture
     def repository(self, session: AsyncSession) -> ProductRepository:
-        return ProductRepository(_session=session)
+        return make_product_repository(session)
 
     async def test_delete_product_returns_failure_for_nonexistent_id(
         self, repository: ProductRepository
