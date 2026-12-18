@@ -80,35 +80,11 @@ database connection, still propagate as exceptions. A `match` statement with
 `assert_never` at the router turns exhaustive error handling into a static
 guarantee that Pyright enforces.
 
-OUTLINE
+SHAPE OF THE TALK
 
-0:00–2:00   Hook: a function signature that lies. What can go wrong in a
-            method that returns `SubscriptionWithProduct`? None of it shows
-            in the type.
-2:00–5:00   The problem: invisible failure modes, HTTP coupling in service
-            layers, and no exhaustiveness. Where exceptions remain the right
-            tool: technical errors.
-5:00–8:00   The idea: two tracks. Result as a tagged 2-tuple, the family of
-            Result-like types (Rust, Go, dry-python/returns, trcks), and the
-            before/after signature of `create_subscription` with four domain
-            errors.
-8:00–12:00  The railway end to end: the repository chain (including the
-            bridge that converts SQLAlchemy's `IntegrityError` into a domain
-            error), the service chain, and the router chain. How the error
-            union grows station by station.
-12:00–15:00 Live demo: I add a fifth domain error to the service's return
-            type and run `uv run pyright`. Pyright flags the exact router
-            line that lacks a `case`. I add the case, rerun, and the check
-            passes.
-15:00–18:00 The payoffs: failure paths become testable values (the case
-            study enforces 100% test coverage), the domain layer stays
-            framework-agnostic, and frozen error dataclasses carry the IDs
-            and statuses that keep messages consistent.
-18:00–21:00 Beyond FastAPI: the same service method behind Django, Flask,
-            Litestar, a Celery task, a GraphQL resolver, or a CLI. Honest
-            trade-offs, and when NOT to use the pattern.
-21:00–23:00 Takeaways, call to action, and pointers to the repository.
-23:00–30:00 Questions and buffer.
+The talk runs 25 minutes plus 5 minutes of Q&A. It moves from the
+failure-hiding status quo to the two-track model, a live Pyright demo,
+trade-offs and migration paths, and takeaways.
 
 WHO SHOULD ATTEND
 
@@ -158,11 +134,39 @@ the repository, service, and router layers, a live Pyright demonstration of
 exhaustive error handling, and a migration path for existing web
 applications.
 
+Outline: the talk is rehearsed to 25 minutes, leaving 5 minutes for questions.
+
+0:00–2:00   Hook: a function signature that lies. What can go wrong in a
+            method that returns `SubscriptionWithProduct`? None of it shows
+            in the type.
+2:00–5:00   The problem: invisible failure modes, HTTP coupling in service
+            layers, and no exhaustiveness. Where exceptions remain the right
+            tool: technical errors.
+5:00–8:00   The idea: two tracks. Result as a tagged 2-tuple, the family of
+            Result-like types (Rust, Go, dry-python/returns, trcks), and the
+            before/after signature of `create_subscription` with four domain
+            errors.
+8:00–12:00  The railway end to end: the repository chain (including the
+            bridge that converts SQLAlchemy's `IntegrityError` into a domain
+            error), the service chain, and the router chain. How the error
+            union grows station by station.
+12:00–15:00 Live demo: I add a fifth domain error to the service's return
+            type and run `uv run pyright`. Pyright flags the exact router
+            line that lacks a `case`. I add the case, rerun, and the check
+            passes.
+15:00–18:00 The payoffs: failure paths become testable values (the case
+            study enforces 100% test coverage), the domain layer stays
+            framework-agnostic, and frozen error dataclasses carry the IDs
+            and statuses that keep messages consistent.
+18:00–21:00 Beyond FastAPI: the same service method behind Django, Flask,
+            Litestar, a Celery task, a GraphQL resolver, or a CLI. Honest
+            trade-offs, and when NOT to use the pattern.
+21:00–23:00 Takeaways, call to action, and pointers to the repository.
+23:00–30:00 Questions and buffer.
+
 Demo: a live Pyright run against the open-source repository, with a recorded
 fallback in case of technical problems. I need a projector with an HDMI or
 USB-C connector.
-
-Timing: the talk is rehearsed to 25 minutes, leaving 5 minutes for questions.
 
 Logistics: I will deliver the talk in person in Heidelberg and am available
 on all three conference days (20–22 April 2027). I am happy to expand the
