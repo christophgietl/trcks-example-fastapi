@@ -56,4 +56,6 @@ async def get_async_session(engine: AsyncEngineDep) -> AsyncGenerator[AsyncSessi
 type AsyncEngineDep = Annotated[
     AsyncEngine, Depends(get_async_engine, scope="lifespan")
 ]
-type AsyncSessionDep = Annotated[AsyncSession, Depends(get_async_session)]
+type AsyncSessionDep = Annotated[
+    AsyncSession, Depends(get_async_session, scope="function")
+]
