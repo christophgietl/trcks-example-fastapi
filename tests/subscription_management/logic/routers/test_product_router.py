@@ -6,12 +6,9 @@ from uuid import uuid7
 import pytest
 from fastapi import status
 
-from subscription_management.data_structures.domain.product import (
-    Product,
-    ProductStatus,
-)
 from subscription_management.testing.helpers import (
     insert_products,
+    make_product,
     select_products,
     sorted_by_id,
 )
@@ -20,33 +17,20 @@ if TYPE_CHECKING:
     from httpx2 import AsyncClient
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from subscription_management.data_structures.domain.product import ProductStatus
+
 
 async def test_create_product_adds_additional_product_to_database(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("6.99"),
-            name="Product 1",
-            status="published",
-        ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("3.25"),
-            name="Product 2",
-            status="published",
-        ),
+        make_product(monthly_fee_in_euros=Decimal("6.99"), name="Product 1"),
+        make_product(monthly_fee_in_euros=Decimal("3.25"), name="Product 2"),
     )
     await insert_products(session, *products)
 
-    additional_product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 3",
-        status="published",
-    )
+    additional_product = make_product(name="Product 3")
     response = await client.post(
         "/products/",
         json={
@@ -73,19 +57,11 @@ async def test_create_product_with_existing_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("5.99"),
-        name="Test Product",
-        status="published",
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("5.99"))
     await insert_products(session, product)
 
-    conflicting_product = Product(
-        id=product.id,
-        monthly_fee_in_euros=Decimal("8.49"),
-        name="Different Product",
-        status="published",
+    conflicting_product = make_product(
+        id_=product.id, monthly_fee_in_euros=Decimal("8.49"), name="Different Product"
     )
     response = await client.post(
         "/products/",
@@ -110,19 +86,11 @@ async def test_create_product_with_existing_name_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("5.99"),
-        name="Test Product",
-        status="published",
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("5.99"))
     await insert_products(session, product)
 
-    conflicting_product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("8.49"),
-        name=product.name,
-        status="published",
+    conflicting_product = make_product(
+        monthly_fee_in_euros=Decimal("8.49"), name=product.name
     )
     response = await client.post(
         "/products/",
@@ -147,17 +115,11 @@ async def test_delete_product_removes_draft_product_from_database(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    draft_product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("0.89"),
-        name="Product 1",
-        status="draft",
+    draft_product = make_product(
+        monthly_fee_in_euros=Decimal("0.89"), name="Product 1", status="draft"
     )
-    published_product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("0.69"),
-        name="Product 2",
-        status="published",
+    published_product = make_product(
+        monthly_fee_in_euros=Decimal("0.69"), name="Product 2"
     )
     await insert_products(session, draft_product, published_product)
 
@@ -174,12 +136,7 @@ async def test_delete_product_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("2.99"),
-        name="Test Product",
-        status="published",
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("2.99"))
     await insert_products(session, product)
 
     nonexistent_product_id = uuid7()
@@ -200,12 +157,7 @@ async def test_delete_product_with_non_draft_status_fails(
     product_status: ProductStatus,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("3.99"),
-        name="Test Product",
-        status=product_status,
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("3.99"), status=product_status)
     await insert_products(session, product)
 
     response = await client.delete(f"/products/{product.id}")
@@ -226,12 +178,7 @@ async def test_read_product_by_id_returns_product(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("1.99"),
-        name="Test Product",
-        status="published",
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("1.99"))
     await insert_products(session, product)
 
     response = await client.get(f"/products/{product.id}")
@@ -249,12 +196,7 @@ async def test_read_product_by_id_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("1.99"),
-        name="Test Product",
-        status="published",
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("1.99"))
     await insert_products(session, product)
 
     nonexistent_product_id = uuid7()
@@ -270,12 +212,7 @@ async def test_read_product_by_name_returns_product(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("1.99"),
-        name="Test Product",
-        status="published",
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("1.99"))
     await insert_products(session, product)
 
     response = await client.get(f"/products/by-name/{product.name}")
@@ -293,12 +230,7 @@ async def test_read_product_by_name_with_nonexistent_name_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("1.99"),
-        name="Test Product",
-        status="published",
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("1.99"))
     await insert_products(session, product)
 
     nonexistent_product_name = "Nonexistent Product"
@@ -315,18 +247,8 @@ async def test_read_products_returns_all_products(
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("4.99"),
-            name="Product 1",
-            status="published",
-        ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("2.99"),
-            name="Product 2",
-            status="published",
-        ),
+        make_product(monthly_fee_in_euros=Decimal("4.99"), name="Product 1"),
+        make_product(monthly_fee_in_euros=Decimal("2.99"), name="Product 2"),
     )
     await insert_products(session, *products)
 
@@ -359,12 +281,7 @@ async def test_update_product_cannot_change_non_status_attributes_of_published_p
     session: AsyncSession,
     product_status: ProductStatus,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("4.50"),
-        name="Test Product",
-        status=product_status,
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("4.50"), status=product_status)
     await insert_products(session, product)
 
     product_update = {
@@ -391,17 +308,13 @@ async def test_update_product_modifies_product_in_database(
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
+        make_product(
             monthly_fee_in_euros=Decimal("1.00"),
             name="Original Product",
             status="draft",
         ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("2.00"),
-            name="Other Product",
-            status="draft",
+        make_product(
+            monthly_fee_in_euros=Decimal("2.00"), name="Other Product", status="draft"
         ),
     )
     await insert_products(session, *products)
@@ -440,12 +353,7 @@ async def test_update_product_status_forbidden_transitions_fail(
     initial_status: ProductStatus,
     target_status: ProductStatus,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("3.33"),
-        name="Test Product",
-        status=initial_status,
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("3.33"), status=initial_status)
     await insert_products(session, product)
 
     response = await client.put(
@@ -474,14 +382,12 @@ async def test_update_product_with_existing_name_fails(
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
+        make_product(
             monthly_fee_in_euros=Decimal("1.10"),
             name="Original Product",
             status="draft",
         ),
-        Product(
-            id=uuid7(),
+        make_product(
             monthly_fee_in_euros=Decimal("1.20"),
             name="Existing Product",
             status="draft",
@@ -511,12 +417,7 @@ async def test_update_product_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("5.55"),
-        name="Test Product",
-        status="published",
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("5.55"))
     await insert_products(session, product)
 
     nonexistent_product_id = uuid7()
@@ -544,12 +445,7 @@ async def test_update_product_without_changes_succeeds(
     session: AsyncSession,
     product_status: ProductStatus,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("7.77"),
-        name="Test Product",
-        status=product_status,
-    )
+    product = make_product(monthly_fee_in_euros=Decimal("7.77"), status=product_status)
     await insert_products(session, product)
 
     response = await client.put(

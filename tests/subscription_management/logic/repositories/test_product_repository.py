@@ -4,11 +4,13 @@ from uuid import uuid7
 
 import pytest
 
-from subscription_management.data_structures.domain.product import Product
 from subscription_management.data_structures.domain.product_error import (
     ProductWithIdDoesNotExistError,
 )
-from subscription_management.testing.helpers import make_product_repository
+from subscription_management.testing.helpers import (
+    make_product,
+    make_product_repository,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,11 +39,8 @@ class TestProductRepository:
     async def test_update_product_returns_failure_for_nonexistent_id(
         self, repository: ProductRepository
     ) -> None:
-        nonexistent_product = Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("4.99"),
-            name="Unknown Product",
-            status="draft",
+        nonexistent_product = make_product(
+            monthly_fee_in_euros=Decimal("4.99"), name="Unknown Product", status="draft"
         )
         result = await repository.update_product(nonexistent_product)
 

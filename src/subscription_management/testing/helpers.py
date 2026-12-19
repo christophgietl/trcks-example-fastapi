@@ -4,8 +4,15 @@ See Also:
     https://docs.pytest.org/en/9.0.x/explanation/pythonpath.html#import-modes
 """
 
+from decimal import Decimal
 from typing import TYPE_CHECKING
+from uuid import uuid7
 
+from subscription_management.data_structures.domain.product import Product
+from subscription_management.data_structures.domain.subscription import (
+    SubscriptionWithUserIdAndProductId,
+)
+from subscription_management.data_structures.domain.user import User
 from subscription_management.logic.repositories.product_repository import (
     ProductRepository,
 )
@@ -16,22 +23,23 @@ from subscription_management.logic.repositories.user_repository import UserRepos
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from subscription_management.data_structures.domain.product import Product
+    from subscription_management.data_structures.domain.product import ProductStatus
     from subscription_management.data_structures.domain.subscription import (
         SubscriptionWithProduct,
-        SubscriptionWithUserIdAndProductId,
     )
     from subscription_management.data_structures.domain.user import (
-        User,
         UserWithSubscriptionsWithProducts,
     )
 
 __docformat__ = "google"
 
 type _JsonObject = dict[str, object]
+
+_DEFAULT_MONTHLY_FEE_IN_EUROS = Decimal("9.99")
 
 
 def _get_id(json_object: _JsonObject) -> str:
@@ -64,8 +72,38 @@ async def insert_users(session: AsyncSession, *users: User) -> None:
             assert result[0] == "success", result
 
 
+def make_product(
+    *,
+    id_: UUID | None = None,
+    monthly_fee_in_euros: Decimal = _DEFAULT_MONTHLY_FEE_IN_EUROS,
+    name: str = "Test Product",
+    status: ProductStatus = "published",
+) -> Product:
+    return Product(
+        id=id_ or uuid7(),
+        monthly_fee_in_euros=monthly_fee_in_euros,
+        name=name,
+        status=status,
+    )
+
+
 def make_product_repository(session: AsyncSession) -> ProductRepository:
     return ProductRepository(_session=session)
+
+
+def make_subscription(
+    *,
+    user_id: UUID,
+    product_id: UUID,
+    id_: UUID | None = None,
+    is_active: bool = True,
+) -> SubscriptionWithUserIdAndProductId:
+    return SubscriptionWithUserIdAndProductId(
+        id=id_ or uuid7(),
+        is_active=is_active,
+        user_id=user_id,
+        product_id=product_id,
+    )
 
 
 def make_subscription_repository(session: AsyncSession) -> SubscriptionRepository:
@@ -74,6 +112,10 @@ def make_subscription_repository(session: AsyncSession) -> SubscriptionRepositor
         _product_repository=make_product_repository(session),
         _user_repository=make_user_repository(session),
     )
+
+
+def make_user(*, id_: UUID | None = None, email: str = "user@example.com") -> User:
+    return User(id=id_ or uuid7(), email=email)
 
 
 def make_user_repository(session: AsyncSession) -> UserRepository:

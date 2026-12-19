@@ -5,19 +5,16 @@ from uuid import uuid7
 import pytest
 from fastapi import status
 
-from subscription_management.data_structures.domain.product import (
-    Product,
-    ProductStatus,
-)
 from subscription_management.data_structures.domain.subscription import (
     SubscriptionWithProduct,
-    SubscriptionWithUserIdAndProductId,
 )
-from subscription_management.data_structures.domain.user import User
 from subscription_management.testing.helpers import (
     insert_products,
     insert_subscriptions,
     insert_users,
+    make_product,
+    make_subscription,
+    make_user,
     select_subscriptions,
     sorted_by_id,
 )
@@ -26,37 +23,24 @@ if TYPE_CHECKING:
     from httpx2 import AsyncClient
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from subscription_management.data_structures.domain.product import ProductStatus
+
 
 async def test_create_subscription_adds_subscription_to_database(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
     users = (
-        User(id=uuid7(), email="user1@example.com"),
-        User(id=uuid7(), email="user2@example.com"),
+        make_user(email="user1@example.com"),
+        make_user(email="user2@example.com"),
     )
     await insert_users(session, *users)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=users[0].id,
-        product_id=product.id,
-    )
+    subscription = make_subscription(product_id=product.id, user_id=users[0].id)
     await insert_subscriptions(session, subscription)
 
-    new_subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=users[1].id,
-        product_id=product.id,
-    )
+    new_subscription = make_subscription(product_id=product.id, user_id=users[1].id)
     response = await client.post(
         "/subscriptions/",
         json={
@@ -100,22 +84,12 @@ async def test_create_subscription_for_non_published_product_fails(
     session: AsyncSession,
     product_status: ProductStatus,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status=product_status,
-    )
+    product = make_product(name="Product 1", status=product_status)
     await insert_products(session, product)
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
 
-    new_subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=user.id,
-        product_id=product.id,
-    )
+    new_subscription = make_subscription(product_id=product.id, user_id=user.id)
     response = await client.post(
         "/subscriptions/",
         json={
@@ -139,31 +113,18 @@ async def test_create_subscription_with_existing_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
     users = (
-        User(id=uuid7(), email="user1@example.com"),
-        User(id=uuid7(), email="user2@example.com"),
+        make_user(email="user1@example.com"),
+        make_user(email="user2@example.com"),
     )
     await insert_users(session, *users)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=users[0].id,
-        product_id=product.id,
-    )
+    subscription = make_subscription(product_id=product.id, user_id=users[0].id)
     await insert_subscriptions(session, subscription)
 
-    conflicting_subscription = SubscriptionWithUserIdAndProductId(
-        id=subscription.id,
-        is_active=False,
-        user_id=users[1].id,
-        product_id=product.id,
+    conflicting_subscription = make_subscription(
+        id_=subscription.id, is_active=False, product_id=product.id, user_id=users[1].id
     )
     response = await client.post(
         "/subscriptions/",
@@ -192,21 +153,13 @@ async def test_create_subscription_with_nonexistent_user_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
 
-    subscription_with_nonexistent_user = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=uuid7(),
-        product_id=product.id,
+    subscription_with_nonexistent_user = make_subscription(
+        product_id=product.id, user_id=uuid7()
     )
     response = await client.post(
         "/subscriptions/",
@@ -233,14 +186,11 @@ async def test_create_subscription_with_nonexistent_product_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
 
-    subscription_with_nonexistent_product = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=user.id,
-        product_id=uuid7(),
+    subscription_with_nonexistent_product = make_subscription(
+        product_id=uuid7(), user_id=user.id
     )
     response = await client.post(
         "/subscriptions/",
@@ -268,31 +218,16 @@ async def test_delete_subscription_removes_subscription_from_database(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
     users = (
-        User(id=uuid7(), email="user1@example.com"),
-        User(id=uuid7(), email="user2@example.com"),
+        make_user(email="user1@example.com"),
+        make_user(email="user2@example.com"),
     )
     await insert_users(session, *users)
     subscriptions = (
-        SubscriptionWithUserIdAndProductId(
-            id=uuid7(),
-            is_active=True,
-            user_id=users[0].id,
-            product_id=product.id,
-        ),
-        SubscriptionWithUserIdAndProductId(
-            id=uuid7(),
-            is_active=False,
-            user_id=users[1].id,
-            product_id=product.id,
-        ),
+        make_subscription(product_id=product.id, user_id=users[0].id),
+        make_subscription(is_active=False, product_id=product.id, user_id=users[1].id),
     )
     await insert_subscriptions(session, *subscriptions)
 
@@ -315,21 +250,11 @@ async def test_delete_subscription_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=user.id,
-        product_id=product.id,
-    )
+    subscription = make_subscription(product_id=product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
 
     nonexistent_subscription_id = uuid7()
@@ -353,37 +278,19 @@ async def test_read_subscriptions_returns_all_subscriptions(
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("9.99"),
-            name="Product 1",
-            status="published",
-        ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("19.99"),
-            name="Product 2",
-            status="published",
-        ),
+        make_product(name="Product 1"),
+        make_product(monthly_fee_in_euros=Decimal("19.99"), name="Product 2"),
     )
     await insert_products(session, *products)
     users = (
-        User(id=uuid7(), email="user1@example.com"),
-        User(id=uuid7(), email="user2@example.com"),
+        make_user(email="user1@example.com"),
+        make_user(email="user2@example.com"),
     )
     await insert_users(session, *users)
     subscriptions = (
-        SubscriptionWithUserIdAndProductId(
-            id=uuid7(),
-            is_active=True,
-            user_id=users[0].id,
-            product_id=products[0].id,
-        ),
-        SubscriptionWithUserIdAndProductId(
-            id=uuid7(),
-            is_active=False,
-            user_id=users[1].id,
-            product_id=products[1].id,
+        make_subscription(product_id=products[0].id, user_id=users[0].id),
+        make_subscription(
+            is_active=False, product_id=products[1].id, user_id=users[1].id
         ),
     )
     await insert_subscriptions(session, *subscriptions)
@@ -430,21 +337,11 @@ async def test_read_subscription_by_id_returns_subscription(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=user.id,
-        product_id=product.id,
-    )
+    subscription = make_subscription(product_id=product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
 
     response = await client.get(f"/subscriptions/{subscription.id}")
@@ -479,38 +376,23 @@ async def test_update_subscription_updates_subscription_in_database(
     session: AsyncSession,
 ) -> None:
     products = (
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("9.99"),
-            name="Product 1",
-            status="published",
-        ),
-        Product(
-            id=uuid7(),
-            monthly_fee_in_euros=Decimal("19.99"),
-            name="Product 2",
-            status="published",
-        ),
+        make_product(name="Product 1"),
+        make_product(monthly_fee_in_euros=Decimal("19.99"), name="Product 2"),
     )
     await insert_products(session, *products)
     users = (
-        User(id=uuid7(), email="user1@example.com"),
-        User(id=uuid7(), email="user2@example.com"),
+        make_user(email="user1@example.com"),
+        make_user(email="user2@example.com"),
     )
     await insert_users(session, *users)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=users[0].id,
-        product_id=products[0].id,
-    )
+    subscription = make_subscription(product_id=products[0].id, user_id=users[0].id)
     await insert_subscriptions(session, subscription)
 
-    updated_subscription = SubscriptionWithUserIdAndProductId(
-        id=subscription.id,
+    updated_subscription = make_subscription(
+        id_=subscription.id,
         is_active=False,
-        user_id=users[1].id,
         product_id=products[1].id,
+        user_id=users[1].id,
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
@@ -549,34 +431,23 @@ async def test_update_subscription_to_non_published_product_fails(
     session: AsyncSession,
     product_status: ProductStatus,
 ) -> None:
-    published_product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Published Product",
-        status="published",
-    )
-    non_published_product = Product(
-        id=uuid7(),
+    published_product = make_product(name="Published Product")
+    non_published_product = make_product(
         monthly_fee_in_euros=Decimal("19.99"),
         name="Non-Published Product",
         status=product_status,
     )
     await insert_products(session, published_product, non_published_product)
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=user.id,
-        product_id=published_product.id,
-    )
+    subscription = make_subscription(product_id=published_product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
 
-    subscription_update = SubscriptionWithUserIdAndProductId(
-        id=subscription.id,
+    subscription_update = make_subscription(
+        id_=subscription.id,
         is_active=False,
-        user_id=user.id,
         product_id=non_published_product.id,
+        user_id=user.id,
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
@@ -608,28 +479,15 @@ async def test_update_subscription_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=user.id,
-        product_id=product.id,
-    )
+    subscription = make_subscription(product_id=product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
 
-    nonexistent_subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=False,
-        user_id=user.id,
-        product_id=product.id,
+    nonexistent_subscription = make_subscription(
+        is_active=False, product_id=product.id, user_id=user.id
     )
     response = await client.put(
         f"/subscriptions/{nonexistent_subscription.id}",
@@ -657,28 +515,15 @@ async def test_update_subscription_with_nonexistent_user_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=user.id,
-        product_id=product.id,
-    )
+    subscription = make_subscription(product_id=product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
 
-    subscription_with_nonexistent_user = SubscriptionWithUserIdAndProductId(
-        id=subscription.id,
-        is_active=False,
-        user_id=uuid7(),
-        product_id=product.id,
+    subscription_with_nonexistent_user = make_subscription(
+        id_=subscription.id, is_active=False, product_id=product.id, user_id=uuid7()
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
@@ -708,28 +553,15 @@ async def test_update_subscription_with_nonexistent_product_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = Product(
-        id=uuid7(),
-        monthly_fee_in_euros=Decimal("9.99"),
-        name="Product 1",
-        status="published",
-    )
+    product = make_product(name="Product 1")
     await insert_products(session, product)
-    user = User(id=uuid7(), email="user@example.com")
+    user = make_user()
     await insert_users(session, user)
-    subscription = SubscriptionWithUserIdAndProductId(
-        id=uuid7(),
-        is_active=True,
-        user_id=user.id,
-        product_id=product.id,
-    )
+    subscription = make_subscription(product_id=product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
 
-    subscription_with_nonexistent_product = SubscriptionWithUserIdAndProductId(
-        id=subscription.id,
-        is_active=False,
-        user_id=user.id,
-        product_id=uuid7(),
+    subscription_with_nonexistent_product = make_subscription(
+        id_=subscription.id, is_active=False, product_id=uuid7(), user_id=user.id
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",

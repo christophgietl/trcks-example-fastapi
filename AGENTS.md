@@ -115,6 +115,8 @@ uv run library-skills install --skill fastapi --yes
 
 - Prefer integration tests.
 - Cover every router and endpoint.
+- Construct test data with the `make_*` factory functions in
+  [helpers.py](src/subscription_management/testing/helpers.py).
 - Assert on HTTP responses and, where applicable, database side effects.
 - Data-structure tests exercise ORM models directly
   (e.g. foreign key constraints and cascade deletes).
