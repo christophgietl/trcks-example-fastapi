@@ -20,9 +20,6 @@ from subscription_management.testing.helpers import (
     insert_users,
     select_subscriptions,
     sorted_by_id,
-    to_subscription_creation_request_json,
-    to_subscription_response_json,
-    to_subscription_update_request_json,
 )
 
 if TYPE_CHECKING:
@@ -62,11 +59,25 @@ async def test_create_subscription_adds_subscription_to_database(
     )
     response = await client.post(
         "/subscriptions/",
-        json=to_subscription_creation_request_json(new_subscription),
+        json={
+            "id": str(new_subscription.id),
+            "is_active": new_subscription.is_active,
+            "user_id": str(new_subscription.user_id),
+            "product_id": str(new_subscription.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert response.json() == to_subscription_response_json(new_subscription, product)
+    assert response.json() == {
+        "id": str(new_subscription.id),
+        "is_active": new_subscription.is_active,
+        "product": {
+            "id": str(product.id),
+            "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
+            "name": product.name,
+            "status": product.status,
+        },
+    }
 
     subscriptions_in_database = await select_subscriptions(session)
     assert frozenset(subscriptions_in_database) == frozenset(
@@ -107,7 +118,12 @@ async def test_create_subscription_for_non_published_product_fails(
     )
     response = await client.post(
         "/subscriptions/",
-        json=to_subscription_creation_request_json(new_subscription),
+        json={
+            "id": str(new_subscription.id),
+            "is_active": new_subscription.is_active,
+            "user_id": str(new_subscription.user_id),
+            "product_id": str(new_subscription.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -151,7 +167,12 @@ async def test_create_subscription_with_existing_id_fails(
     )
     response = await client.post(
         "/subscriptions/",
-        json=to_subscription_creation_request_json(conflicting_subscription),
+        json={
+            "id": str(conflicting_subscription.id),
+            "is_active": conflicting_subscription.is_active,
+            "user_id": str(conflicting_subscription.user_id),
+            "product_id": str(conflicting_subscription.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -189,7 +210,12 @@ async def test_create_subscription_with_nonexistent_user_fails(
     )
     response = await client.post(
         "/subscriptions/",
-        json=to_subscription_creation_request_json(subscription_with_nonexistent_user),
+        json={
+            "id": str(subscription_with_nonexistent_user.id),
+            "is_active": subscription_with_nonexistent_user.is_active,
+            "user_id": str(subscription_with_nonexistent_user.user_id),
+            "product_id": str(subscription_with_nonexistent_user.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -218,9 +244,12 @@ async def test_create_subscription_with_nonexistent_product_fails(
     )
     response = await client.post(
         "/subscriptions/",
-        json=to_subscription_creation_request_json(
-            subscription_with_nonexistent_product
-        ),
+        json={
+            "id": str(subscription_with_nonexistent_product.id),
+            "is_active": subscription_with_nonexistent_product.is_active,
+            "user_id": str(subscription_with_nonexistent_product.user_id),
+            "product_id": str(subscription_with_nonexistent_product.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -364,8 +393,26 @@ async def test_read_subscriptions_returns_all_subscriptions(
     assert response.status_code == status.HTTP_200_OK
     assert sorted_by_id(response.json()) == sorted_by_id(
         (
-            to_subscription_response_json(subscriptions[0], products[0]),
-            to_subscription_response_json(subscriptions[1], products[1]),
+            {
+                "id": str(subscriptions[0].id),
+                "is_active": subscriptions[0].is_active,
+                "product": {
+                    "id": str(products[0].id),
+                    "monthly_fee_in_euros": str(products[0].monthly_fee_in_euros),
+                    "name": products[0].name,
+                    "status": products[0].status,
+                },
+            },
+            {
+                "id": str(subscriptions[1].id),
+                "is_active": subscriptions[1].is_active,
+                "product": {
+                    "id": str(products[1].id),
+                    "monthly_fee_in_euros": str(products[1].monthly_fee_in_euros),
+                    "name": products[1].name,
+                    "status": products[1].status,
+                },
+            },
         )
     )
 
@@ -403,7 +450,16 @@ async def test_read_subscription_by_id_returns_subscription(
     response = await client.get(f"/subscriptions/{subscription.id}")
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == to_subscription_response_json(subscription, product)
+    assert response.json() == {
+        "id": str(subscription.id),
+        "is_active": subscription.is_active,
+        "product": {
+            "id": str(product.id),
+            "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
+            "name": product.name,
+            "status": product.status,
+        },
+    }
 
 
 async def test_read_subscription_by_id_returns_404_when_subscription_does_not_exist(
@@ -458,13 +514,24 @@ async def test_update_subscription_updates_subscription_in_database(
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
-        json=to_subscription_update_request_json(updated_subscription),
+        json={
+            "is_active": updated_subscription.is_active,
+            "user_id": str(updated_subscription.user_id),
+            "product_id": str(updated_subscription.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == to_subscription_response_json(
-        updated_subscription, products[1]
-    )
+    assert response.json() == {
+        "id": str(updated_subscription.id),
+        "is_active": updated_subscription.is_active,
+        "product": {
+            "id": str(products[1].id),
+            "monthly_fee_in_euros": str(products[1].monthly_fee_in_euros),
+            "name": products[1].name,
+            "status": products[1].status,
+        },
+    }
 
     subscriptions_in_database = await select_subscriptions(session)
     assert subscriptions_in_database == (
@@ -513,7 +580,11 @@ async def test_update_subscription_to_non_published_product_fails(
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
-        json=to_subscription_update_request_json(subscription_update),
+        json={
+            "is_active": subscription_update.is_active,
+            "user_id": str(subscription_update.user_id),
+            "product_id": str(subscription_update.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -562,7 +633,11 @@ async def test_update_subscription_with_nonexistent_id_fails(
     )
     response = await client.put(
         f"/subscriptions/{nonexistent_subscription.id}",
-        json=to_subscription_update_request_json(nonexistent_subscription),
+        json={
+            "is_active": nonexistent_subscription.is_active,
+            "user_id": str(nonexistent_subscription.user_id),
+            "product_id": str(nonexistent_subscription.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -607,7 +682,11 @@ async def test_update_subscription_with_nonexistent_user_fails(
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
-        json=to_subscription_update_request_json(subscription_with_nonexistent_user),
+        json={
+            "is_active": subscription_with_nonexistent_user.is_active,
+            "user_id": str(subscription_with_nonexistent_user.user_id),
+            "product_id": str(subscription_with_nonexistent_user.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -654,7 +733,11 @@ async def test_update_subscription_with_nonexistent_product_fails(
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
-        json=to_subscription_update_request_json(subscription_with_nonexistent_product),
+        json={
+            "is_active": subscription_with_nonexistent_product.is_active,
+            "user_id": str(subscription_with_nonexistent_product.user_id),
+            "product_id": str(subscription_with_nonexistent_product.product_id),
+        },
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND

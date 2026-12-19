@@ -21,8 +21,6 @@ from subscription_management.testing.helpers import (
     select_subscriptions,
     select_users,
     sorted_by_id,
-    to_user_creation_request_json,
-    to_user_response_json,
 )
 
 if TYPE_CHECKING:
@@ -42,11 +40,15 @@ async def test_create_user_adds_additional_user_to_database(
 
     additional_user = User(id=uuid7(), email="test@baz.com")
     response = await client.post(
-        "/users/", json=to_user_creation_request_json(additional_user)
+        "/users/", json={"id": str(additional_user.id), "email": additional_user.email}
     )
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert response.json() == to_user_response_json(additional_user)
+    assert response.json() == {
+        "id": str(additional_user.id),
+        "email": additional_user.email,
+        "subscriptions": [],
+    }
 
     users_in_database = await select_users(session)
     assert frozenset(users_in_database) == frozenset(
@@ -68,7 +70,8 @@ async def test_create_user_with_existing_email_fails(
 
     conflicting_user = User(id=uuid7(), email=user.email)
     response = await client.post(
-        "/users/", json=to_user_creation_request_json(conflicting_user)
+        "/users/",
+        json={"id": str(conflicting_user.id), "email": conflicting_user.email},
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -95,7 +98,8 @@ async def test_create_user_with_existing_id_fails(
 
     conflicting_user = User(id=user.id, email="ham@bar.com")
     response = await client.post(
-        "/users/", json=to_user_creation_request_json(conflicting_user)
+        "/users/",
+        json={"id": str(conflicting_user.id), "email": conflicting_user.email},
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -249,19 +253,22 @@ async def test_read_user_by_email_returns_user(
     response = await client.get(f"/users/by-email/{user.email}")
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == to_user_response_json(
-        UserWithSubscriptionsWithProducts(
-            id=user.id,
-            email=user.email,
-            subscriptions_with_products=(
-                SubscriptionWithProduct(
-                    id=subscription.id,
-                    is_active=subscription.is_active,
-                    product=product,
-                ),
-            ),
-        )
-    )
+    assert response.json() == {
+        "id": str(user.id),
+        "email": user.email,
+        "subscriptions": [
+            {
+                "id": str(subscription.id),
+                "is_active": subscription.is_active,
+                "product": {
+                    "id": str(product.id),
+                    "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
+                    "name": product.name,
+                    "status": product.status,
+                },
+            }
+        ],
+    }
 
 
 async def test_read_user_by_email_with_nonexistent_email_fails(
@@ -304,19 +311,22 @@ async def test_read_user_by_id_returns_user(
     response = await client.get(f"/users/{user.id}")
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == to_user_response_json(
-        UserWithSubscriptionsWithProducts(
-            id=user.id,
-            email=user.email,
-            subscriptions_with_products=(
-                SubscriptionWithProduct(
-                    id=subscription.id,
-                    is_active=subscription.is_active,
-                    product=product,
-                ),
-            ),
-        )
-    )
+    assert response.json() == {
+        "id": str(user.id),
+        "email": user.email,
+        "subscriptions": [
+            {
+                "id": str(subscription.id),
+                "is_active": subscription.is_active,
+                "product": {
+                    "id": str(product.id),
+                    "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
+                    "name": product.name,
+                    "status": product.status,
+                },
+            }
+        ],
+    }
 
 
 async def test_read_user_by_id_with_nonexistent_id_fails(
@@ -364,20 +374,27 @@ async def test_read_users_returns_all_users(
     assert response.status_code == status.HTTP_200_OK
     assert sorted_by_id(response.json()) == sorted_by_id(
         (
-            to_user_response_json(
-                UserWithSubscriptionsWithProducts(
-                    id=users[0].id,
-                    email=users[0].email,
-                    subscriptions_with_products=(
-                        SubscriptionWithProduct(
-                            id=subscription.id,
-                            is_active=subscription.is_active,
-                            product=product,
-                        ),
-                    ),
-                )
-            ),
-            to_user_response_json(users[1]),
+            {
+                "id": str(users[0].id),
+                "email": users[0].email,
+                "subscriptions": [
+                    {
+                        "id": str(subscription.id),
+                        "is_active": subscription.is_active,
+                        "product": {
+                            "id": str(product.id),
+                            "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
+                            "name": product.name,
+                            "status": product.status,
+                        },
+                    }
+                ],
+            },
+            {
+                "id": str(users[1].id),
+                "email": users[1].email,
+                "subscriptions": [],
+            },
         )
     )
 
@@ -405,9 +422,11 @@ async def test_update_user_modifies_user_in_database(
     response = await client.put(f"/users/{users[0].id}", json={"email": new_email})
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == to_user_response_json(
-        User(id=users[0].id, email=new_email)
-    )
+    assert response.json() == {
+        "id": str(users[0].id),
+        "email": new_email,
+        "subscriptions": [],
+    }
 
     users_in_database = await select_users(session)
     assert frozenset(users_in_database) == frozenset(
