@@ -155,8 +155,7 @@ async def test_create_subscription_with_nonexistent_user_fails(
 ) -> None:
     product = make_product(name="Product 1")
     await insert_products(session, product)
-    user = make_user()
-    await insert_users(session, user)
+    await insert_users(session, make_user())
 
     subscription_with_nonexistent_user = make_subscription(
         product_id=product.id, user_id=uuid7()
@@ -443,18 +442,12 @@ async def test_update_subscription_to_non_published_product_fails(
     subscription = make_subscription(product_id=published_product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
 
-    subscription_update = make_subscription(
-        id_=subscription.id,
-        is_active=False,
-        product_id=non_published_product.id,
-        user_id=user.id,
-    )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
         json={
-            "is_active": subscription_update.is_active,
-            "user_id": str(subscription_update.user_id),
-            "product_id": str(subscription_update.product_id),
+            "is_active": False,
+            "user_id": str(user.id),
+            "product_id": str(non_published_product.id),
         },
     )
 

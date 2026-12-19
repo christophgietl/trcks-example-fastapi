@@ -31,23 +31,16 @@ async def test_create_product_adds_additional_product_to_database(
     await insert_products(session, *products)
 
     additional_product = make_product(name="Product 3")
-    response = await client.post(
-        "/products/",
-        json={
-            "id": str(additional_product.id),
-            "monthly_fee_in_euros": str(additional_product.monthly_fee_in_euros),
-            "name": additional_product.name,
-            "status": additional_product.status,
-        },
-    )
-
-    assert response.status_code == status.HTTP_201_CREATED
-    assert response.json() == {
+    additional_product_json = {
         "id": str(additional_product.id),
         "monthly_fee_in_euros": str(additional_product.monthly_fee_in_euros),
         "name": additional_product.name,
         "status": additional_product.status,
     }
+    response = await client.post("/products/", json=additional_product_json)
+
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.json() == additional_product_json
 
     products_in_database = await select_products(session)
     assert frozenset(products_in_database) == frozenset((*products, additional_product))
@@ -196,8 +189,7 @@ async def test_read_product_by_id_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = make_product(monthly_fee_in_euros=Decimal("1.99"))
-    await insert_products(session, product)
+    await insert_products(session, make_product(monthly_fee_in_euros=Decimal("1.99")))
 
     nonexistent_product_id = uuid7()
     response = await client.get(f"/products/{nonexistent_product_id}")
@@ -230,8 +222,7 @@ async def test_read_product_by_name_with_nonexistent_name_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    product = make_product(monthly_fee_in_euros=Decimal("1.99"))
-    await insert_products(session, product)
+    await insert_products(session, make_product(monthly_fee_in_euros=Decimal("1.99")))
 
     nonexistent_product_name = "Nonexistent Product"
     response = await client.get(f"/products/by-name/{nonexistent_product_name}")
@@ -284,12 +275,14 @@ async def test_update_product_cannot_change_non_status_attributes_of_published_p
     product = make_product(monthly_fee_in_euros=Decimal("4.50"), status=product_status)
     await insert_products(session, product)
 
-    product_update = {
-        "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
-        "name": "Updated Product",
-        "status": product.status,
-    }
-    response = await client.put(f"/products/{product.id}", json=product_update)
+    response = await client.put(
+        f"/products/{product.id}",
+        json={
+            "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
+            "name": "Updated Product",
+            "status": product.status,
+        },
+    )
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {
@@ -322,21 +315,19 @@ async def test_update_product_modifies_product_in_database(
     updated_product = dataclasses.replace(
         products[0], name="Updated Product", status="published"
     )
-    response = await client.put(
-        f"/products/{updated_product.id}",
-        json={
-            "monthly_fee_in_euros": str(updated_product.monthly_fee_in_euros),
-            "name": updated_product.name,
-            "status": updated_product.status,
-        },
-    )
-
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {
-        "id": str(updated_product.id),
+    updated_product_json_without_id = {
         "monthly_fee_in_euros": str(updated_product.monthly_fee_in_euros),
         "name": updated_product.name,
         "status": updated_product.status,
+    }
+    response = await client.put(
+        f"/products/{updated_product.id}",
+        json=updated_product_json_without_id,
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == updated_product_json_without_id | {
+        "id": str(updated_product.id)
     }
 
     products_in_database = await select_products(session)
@@ -448,22 +439,15 @@ async def test_update_product_without_changes_succeeds(
     product = make_product(monthly_fee_in_euros=Decimal("7.77"), status=product_status)
     await insert_products(session, product)
 
-    response = await client.put(
-        f"/products/{product.id}",
-        json={
-            "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
-            "name": product.name,
-            "status": product.status,
-        },
-    )
-
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {
-        "id": str(product.id),
+    product_json_without_id = {
         "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
         "name": product.name,
         "status": product.status,
     }
+    response = await client.put(f"/products/{product.id}", json=product_json_without_id)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == product_json_without_id | {"id": str(product.id)}
 
     products_in_database = await select_products(session)
     assert products_in_database == (product,)

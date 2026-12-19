@@ -43,8 +43,9 @@ class TestSubscriptionModel:
         await insert_products(session, product)
         user = make_user()
         await insert_users(session, user)
-        subscription = make_subscription(product_id=product.id, user_id=user.id)
-        await insert_subscriptions(session, subscription)
+        await insert_subscriptions(
+            session, make_subscription(product_id=product.id, user_id=user.id)
+        )
 
         async with session.begin():
             user_model = await session.get(UserModel, user.id)

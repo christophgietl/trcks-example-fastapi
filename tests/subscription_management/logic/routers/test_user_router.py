@@ -39,16 +39,14 @@ async def test_create_user_adds_additional_user_to_database(
     await insert_users(session, *users)
 
     additional_user = make_user(email="test@baz.com")
-    response = await client.post(
-        "/users/", json={"id": str(additional_user.id), "email": additional_user.email}
-    )
-
-    assert response.status_code == status.HTTP_201_CREATED
-    assert response.json() == {
+    additional_user_json = {
         "id": str(additional_user.id),
         "email": additional_user.email,
-        "subscriptions": [],
     }
+    response = await client.post("/users/", json=additional_user_json)
+
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.json() == additional_user_json | {"subscriptions": []}
 
     users_in_database = await select_users(session)
     assert frozenset(users_in_database) == frozenset(
@@ -245,8 +243,7 @@ async def test_read_user_by_email_with_nonexistent_email_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    user = make_user(email="spam@foo.org")
-    await insert_users(session, user)
+    await insert_users(session, make_user(email="spam@foo.org"))
 
     nonexistent_email = "nonexistent@example.com"
     response = await client.get(f"/users/by-email/{nonexistent_email}")
@@ -293,8 +290,7 @@ async def test_read_user_by_id_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    user = make_user(email="spam@foo.org")
-    await insert_users(session, user)
+    await insert_users(session, make_user(email="spam@foo.org"))
 
     nonexistent_user_id = uuid7()
     response = await client.get(f"/users/{nonexistent_user_id}")
