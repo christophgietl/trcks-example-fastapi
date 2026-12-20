@@ -1,4 +1,3 @@
-from decimal import Decimal
 from typing import TYPE_CHECKING
 from uuid import uuid7
 
@@ -39,9 +38,7 @@ class TestProductRepository:
     async def test_update_product_returns_failure_for_nonexistent_id(
         self, repository: ProductRepository
     ) -> None:
-        nonexistent_product = make_product(
-            monthly_fee_in_euros=Decimal("4.99"), name="Unknown Product", status="draft"
-        )
+        nonexistent_product = make_product()
         result = await repository.update_product(nonexistent_product)
 
         assert result == (

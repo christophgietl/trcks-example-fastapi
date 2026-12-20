@@ -63,7 +63,7 @@ async def test_create_user_with_existing_email_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    user = make_user(email="spam@foo.org")
+    user = make_user()
     await insert_users(session, user)
 
     conflicting_user = make_user(email=user.email)
@@ -91,7 +91,7 @@ async def test_create_user_with_existing_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    user = make_user(email="spam@foo.org")
+    user = make_user()
     await insert_users(session, user)
 
     conflicting_user = make_user(id_=user.id, email="ham@bar.com")
@@ -142,7 +142,7 @@ async def test_delete_user_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    user = make_user(email="spam@foo.org")
+    user = make_user()
     await insert_users(session, user)
 
     nonexistent_user_id = uuid7()
@@ -213,7 +213,7 @@ async def test_read_user_by_email_returns_user(
 ) -> None:
     product = make_product()
     await insert_products(session, product)
-    user = make_user(email="test@example.com")
+    user = make_user()
     await insert_users(session, user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
@@ -243,7 +243,7 @@ async def test_read_user_by_email_with_nonexistent_email_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    await insert_users(session, make_user(email="spam@foo.org"))
+    await insert_users(session, make_user())
 
     nonexistent_email = "nonexistent@example.com"
     response = await client.get(f"/users/by-email/{nonexistent_email}")
@@ -260,7 +260,7 @@ async def test_read_user_by_id_returns_user(
 ) -> None:
     product = make_product()
     await insert_products(session, product)
-    user = make_user(email="test@example.com")
+    user = make_user()
     await insert_users(session, user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
     await insert_subscriptions(session, subscription)
@@ -290,7 +290,7 @@ async def test_read_user_by_id_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    await insert_users(session, make_user(email="spam@foo.org"))
+    await insert_users(session, make_user())
 
     nonexistent_user_id = uuid7()
     response = await client.get(f"/users/{nonexistent_user_id}")
@@ -395,7 +395,7 @@ async def test_update_user_with_nonexistent_id_fails(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    user = make_user(email="spam@foo.org")
+    user = make_user()
     await insert_users(session, user)
 
     nonexistent_user_id = uuid7()

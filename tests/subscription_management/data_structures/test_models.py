@@ -23,7 +23,7 @@ class TestSubscriptionModel:
     async def test_foreign_key_relationships_are_validated_on_insert(
         self, session: AsyncSession
     ) -> None:
-        product = make_product(name="Product 1")
+        product = make_product()
         await insert_products(session, product)
 
         subscription_model_with_nonexistent_user = SubscriptionModel(
@@ -39,7 +39,7 @@ class TestSubscriptionModel:
     async def test_subscriptions_are_deleted_on_user_deletion(
         self, session: AsyncSession
     ) -> None:
-        product = make_product(name="Product 1")
+        product = make_product()
         await insert_products(session, product)
         user = make_user()
         await insert_users(session, user)
