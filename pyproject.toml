@@ -101,6 +101,7 @@ ignore_imports = [
     "** -> datetime",
     "** -> decimal",
     "** -> fastapi",
+    "** -> json",
     "** -> pydantic",
     "** -> sqlalchemy",
     "** -> sqlite3",

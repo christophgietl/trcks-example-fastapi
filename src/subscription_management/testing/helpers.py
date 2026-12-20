@@ -4,6 +4,7 @@ See Also:
     https://docs.pytest.org/en/9.0.x/explanation/pythonpath.html#import-modes
 """
 
+import json
 from decimal import Decimal
 from typing import TYPE_CHECKING
 from uuid import uuid7
@@ -37,13 +38,11 @@ if TYPE_CHECKING:
 
 __docformat__ = "google"
 
-type _JsonObject = dict[str, object]
-
 _DEFAULT_MONTHLY_FEE_IN_EUROS = Decimal("9.99")
 
 
-def _get_id(json_object: _JsonObject) -> str:
-    return str(json_object["id"])
+def _to_json_document_with_sorted_keys(obj: object) -> str:
+    return json.dumps(obj, sort_keys=True)
 
 
 async def insert_products(session: AsyncSession, *products: Product) -> None:
@@ -144,5 +143,5 @@ async def select_users(
         return await user_repository.read_users()
 
 
-def sorted_by_id(json_objects: Iterable[_JsonObject]) -> list[_JsonObject]:
-    return sorted(json_objects, key=_get_id)
+def sort_by_json_representation(objects: Iterable[object]) -> list[object]:
+    return sorted(objects, key=_to_json_document_with_sorted_keys)

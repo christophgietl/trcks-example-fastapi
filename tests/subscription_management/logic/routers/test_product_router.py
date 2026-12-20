@@ -10,7 +10,7 @@ from subscription_management.testing.helpers import (
     insert_products,
     make_product,
     select_products,
-    sorted_by_id,
+    sort_by_json_representation,
 )
 
 if TYPE_CHECKING:
@@ -246,7 +246,7 @@ async def test_read_products_returns_all_products(
     response = await client.get("/products/")
 
     assert response.status_code == status.HTTP_200_OK
-    assert sorted_by_id(response.json()) == sorted_by_id(
+    assert sort_by_json_representation(response.json()) == sort_by_json_representation(
         {
             "id": str(product.id),
             "monthly_fee_in_euros": str(product.monthly_fee_in_euros),

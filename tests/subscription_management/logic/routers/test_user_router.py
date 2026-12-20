@@ -20,7 +20,7 @@ from subscription_management.testing.helpers import (
     select_products,
     select_subscriptions,
     select_users,
-    sorted_by_id,
+    sort_by_json_representation,
 )
 
 if TYPE_CHECKING:
@@ -318,7 +318,7 @@ async def test_read_users_returns_all_users(
     response = await client.get("/users/")
 
     assert response.status_code == status.HTTP_200_OK
-    assert sorted_by_id(response.json()) == sorted_by_id(
+    assert sort_by_json_representation(response.json()) == sort_by_json_representation(
         (
             {
                 "id": str(users[0].id),
