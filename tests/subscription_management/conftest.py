@@ -23,7 +23,7 @@ def _database_url(tmp_path: Path) -> str:
 
 @pytest.fixture
 async def database(session: AsyncSession) -> Database:
-    return Database(_session=session)
+    return Database(session)
 
 
 @pytest.fixture

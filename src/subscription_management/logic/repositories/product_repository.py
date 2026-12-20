@@ -34,7 +34,7 @@ type ProductRepositoryDep = Annotated[ProductRepository, Depends()]
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class ProductRepository:
     _session: AsyncSessionDep
 

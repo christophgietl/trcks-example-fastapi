@@ -41,7 +41,7 @@ type SubscriptionServiceDep = Annotated[SubscriptionService, Depends()]
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class SubscriptionService:
     _product_repository: ProductRepositoryDep
     _subscription_repository: SubscriptionRepositoryDep

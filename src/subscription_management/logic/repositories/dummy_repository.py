@@ -10,7 +10,7 @@ type DummyRepositoryDep = Annotated[DummyRepository, Depends()]
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class DummyRepository:
     _session: AsyncSessionDep
 

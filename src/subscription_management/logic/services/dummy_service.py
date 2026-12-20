@@ -14,7 +14,7 @@ type DummyServiceDep = Annotated[DummyService, Depends()]
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class DummyService:
     _dummy_repository: DummyRepositoryDep
 

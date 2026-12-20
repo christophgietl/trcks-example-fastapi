@@ -46,7 +46,7 @@ type SubscriptionRepositoryDep = Annotated[SubscriptionRepository, Depends()]
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class SubscriptionRepository:
     _LOADER_OPTION: ClassVar[Final[LoaderOption]] = selectinload(
         SubscriptionModel.product

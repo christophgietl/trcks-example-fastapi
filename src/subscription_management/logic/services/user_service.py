@@ -28,7 +28,7 @@ type UserServiceDep = Annotated[UserService, Depends()]
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class UserService:
     _user_repository: UserRepositoryDep
 

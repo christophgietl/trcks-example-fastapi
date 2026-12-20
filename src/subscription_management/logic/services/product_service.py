@@ -45,7 +45,7 @@ class _ProductUpdate:
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class ProductService:
     _product_repository: ProductRepositoryDep
 

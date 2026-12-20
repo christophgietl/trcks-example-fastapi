@@ -35,7 +35,7 @@ type UserRepositoryDep = Annotated[UserRepository, Depends()]
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class UserRepository:
     _LOADER_OPTION: ClassVar[Final[LoaderOption]] = selectinload(
         UserModel.subscriptions

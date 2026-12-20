@@ -62,7 +62,7 @@ def make_product(
 
 
 def make_product_repository(session: AsyncSession) -> ProductRepository:
-    return ProductRepository(_session=session)
+    return ProductRepository(session)
 
 
 def make_subscription(
@@ -82,9 +82,9 @@ def make_subscription(
 
 def make_subscription_repository(session: AsyncSession) -> SubscriptionRepository:
     return SubscriptionRepository(
-        _session=session,
-        _product_repository=make_product_repository(session),
-        _user_repository=make_user_repository(session),
+        make_product_repository(session),
+        session,
+        make_user_repository(session),
     )
 
 
@@ -93,7 +93,7 @@ def make_user(*, id_: UUID | None = None, email: str = "user@example.com") -> Us
 
 
 def make_user_repository(session: AsyncSession) -> UserRepository:
-    return UserRepository(_session=session)
+    return UserRepository(session)
 
 
 def sort_by_json_representation(objects: Iterable[object]) -> list[object]:
@@ -101,7 +101,7 @@ def sort_by_json_representation(objects: Iterable[object]) -> list[object]:
 
 
 @final
-@dataclass(frozen=True, kw_only=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class Database:
     _session: AsyncSession
 
