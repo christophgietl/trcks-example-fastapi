@@ -6,25 +6,23 @@ from sqlalchemy.exc import IntegrityError
 
 from subscription_management.data_structures.models import SubscriptionModel, UserModel
 from subscription_management.testing.helpers import (
-    insert_products,
-    insert_subscriptions,
-    insert_users,
     make_product,
     make_subscription,
     make_user,
-    select_subscriptions,
 )
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from subscription_management.testing.helpers import Database
+
 
 class TestSubscriptionModel:
     async def test_foreign_key_relationships_are_validated_on_insert(
-        self, session: AsyncSession
+        self, database: Database, session: AsyncSession
     ) -> None:
         product = make_product()
-        await insert_products(session, product)
+        await database.insert_products(product)
 
         subscription_model_with_nonexistent_user = SubscriptionModel(
             id=uuid7(),
@@ -37,14 +35,14 @@ class TestSubscriptionModel:
                 session.add(subscription_model_with_nonexistent_user)
 
     async def test_subscriptions_are_deleted_on_user_deletion(
-        self, session: AsyncSession
+        self, database: Database, session: AsyncSession
     ) -> None:
         product = make_product()
-        await insert_products(session, product)
+        await database.insert_products(product)
         user = make_user()
-        await insert_users(session, user)
-        await insert_subscriptions(
-            session, make_subscription(product_id=product.id, user_id=user.id)
+        await database.insert_users(user)
+        await database.insert_subscriptions(
+            make_subscription(product_id=product.id, user_id=user.id)
         )
 
         async with session.begin():
@@ -52,5 +50,5 @@ class TestSubscriptionModel:
             assert user_model is not None
             await session.delete(user_model)
 
-        subscriptions = await select_subscriptions(session)
+        subscriptions = await database.select_subscriptions()
         assert subscriptions == ()

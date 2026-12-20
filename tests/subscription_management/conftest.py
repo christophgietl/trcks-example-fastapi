@@ -6,6 +6,7 @@ from subscription_management.logic.database import (
     create_and_initialize_async_engine,
     create_async_session,
 )
+from subscription_management.testing.helpers import Database
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -18,6 +19,11 @@ if TYPE_CHECKING:
 def _database_url(tmp_path: Path) -> str:
     file = tmp_path / "database.sqlite3"
     return f"sqlite+aiosqlite:///{file}"
+
+
+@pytest.fixture
+async def database(session: AsyncSession) -> Database:
+    return Database(_session=session)
 
 
 @pytest.fixture

@@ -5,8 +5,9 @@ See Also:
 """
 
 import json
+from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, final
 from uuid import uuid7
 
 from subscription_management.data_structures.domain.product import Product
@@ -43,32 +44,6 @@ _DEFAULT_MONTHLY_FEE_IN_EUROS = Decimal("9.99")
 
 def _to_json_document_with_sorted_keys(obj: object) -> str:
     return json.dumps(obj, sort_keys=True)
-
-
-async def insert_products(session: AsyncSession, *products: Product) -> None:
-    async with session.begin():
-        product_repository = make_product_repository(session)
-        for product in products:
-            result = await product_repository.create_product(product)
-            assert result[0] == "success", result
-
-
-async def insert_subscriptions(
-    session: AsyncSession, *subscriptions: SubscriptionWithUserIdAndProductId
-) -> None:
-    async with session.begin():
-        subscription_repository = make_subscription_repository(session)
-        for subscription in subscriptions:
-            result = await subscription_repository.create_subscription(subscription)
-            assert result[0] == "success", result
-
-
-async def insert_users(session: AsyncSession, *users: User) -> None:
-    async with session.begin():
-        user_repository = make_user_repository(session)
-        for user in users:
-            result = await user_repository.create_user(user)
-            assert result[0] == "success", result
 
 
 def make_product(
@@ -121,27 +96,49 @@ def make_user_repository(session: AsyncSession) -> UserRepository:
     return UserRepository(_session=session)
 
 
-async def select_products(session: AsyncSession) -> tuple[Product, ...]:
-    async with session.begin():
-        product_repository = make_product_repository(session)
-        return await product_repository.read_products()
-
-
-async def select_subscriptions(
-    session: AsyncSession,
-) -> tuple[SubscriptionWithProduct, ...]:
-    async with session.begin():
-        subscription_repository = make_subscription_repository(session)
-        return await subscription_repository.read_subscriptions()
-
-
-async def select_users(
-    session: AsyncSession,
-) -> tuple[UserWithSubscriptionsWithProducts, ...]:
-    async with session.begin():
-        user_repository = make_user_repository(session)
-        return await user_repository.read_users()
-
-
 def sort_by_json_representation(objects: Iterable[object]) -> list[object]:
     return sorted(objects, key=_to_json_document_with_sorted_keys)
+
+
+@final
+@dataclass(frozen=True, kw_only=True, slots=True)
+class Database:
+    _session: AsyncSession
+
+    async def insert_products(self, *products: Product) -> None:
+        async with self._session.begin():
+            product_repository = make_product_repository(self._session)
+            for product in products:
+                result = await product_repository.create_product(product)
+                assert result[0] == "success", result
+
+    async def insert_subscriptions(
+        self, *subscriptions: SubscriptionWithUserIdAndProductId
+    ) -> None:
+        async with self._session.begin():
+            subscription_repository = make_subscription_repository(self._session)
+            for subscription in subscriptions:
+                result = await subscription_repository.create_subscription(subscription)
+                assert result[0] == "success", result
+
+    async def insert_users(self, *users: User) -> None:
+        async with self._session.begin():
+            user_repository = make_user_repository(self._session)
+            for user in users:
+                result = await user_repository.create_user(user)
+                assert result[0] == "success", result
+
+    async def select_products(self) -> tuple[Product, ...]:
+        async with self._session.begin():
+            product_repository = make_product_repository(self._session)
+            return await product_repository.read_products()
+
+    async def select_subscriptions(self) -> tuple[SubscriptionWithProduct, ...]:
+        async with self._session.begin():
+            subscription_repository = make_subscription_repository(self._session)
+            return await subscription_repository.read_subscriptions()
+
+    async def select_users(self) -> tuple[UserWithSubscriptionsWithProducts, ...]:
+        async with self._session.begin():
+            user_repository = make_user_repository(self._session)
+            return await user_repository.read_users()

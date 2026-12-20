@@ -9,36 +9,32 @@ from subscription_management.data_structures.domain.subscription import (
     SubscriptionWithProduct,
 )
 from subscription_management.testing.helpers import (
-    insert_products,
-    insert_subscriptions,
-    insert_users,
     make_product,
     make_subscription,
     make_user,
-    select_subscriptions,
     sort_by_json_representation,
 )
 
 if TYPE_CHECKING:
     from httpx2 import AsyncClient
-    from sqlalchemy.ext.asyncio import AsyncSession
 
     from subscription_management.data_structures.domain.product import ProductStatus
+    from subscription_management.testing.helpers import Database
 
 
 async def test_create_subscription_adds_subscription_to_database(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
+    await database.insert_products(product)
     users = (
         make_user(email="user1@example.com"),
         make_user(email="user2@example.com"),
     )
-    await insert_users(session, *users)
+    await database.insert_users(*users)
     subscription = make_subscription(product_id=product.id, user_id=users[0].id)
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     new_subscription = make_subscription(product_id=product.id, user_id=users[1].id)
     response = await client.post(
@@ -63,7 +59,7 @@ async def test_create_subscription_adds_subscription_to_database(
         },
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert frozenset(subscriptions_in_database) == frozenset(
         (
             SubscriptionWithProduct(
@@ -81,13 +77,13 @@ async def test_create_subscription_adds_subscription_to_database(
 @pytest.mark.parametrize("product_status", ["draft", "deprecated"])
 async def test_create_subscription_for_non_published_product_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
     product_status: ProductStatus,
 ) -> None:
     product = make_product(status=product_status)
-    await insert_products(session, product)
+    await database.insert_products(product)
     user = make_user()
-    await insert_users(session, user)
+    await database.insert_users(user)
 
     new_subscription = make_subscription(product_id=product.id, user_id=user.id)
     response = await client.post(
@@ -105,23 +101,23 @@ async def test_create_subscription_for_non_published_product_fails(
         "detail": f"Product with ID {product.id} is in {product_status} status."
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == ()
 
 
 async def test_create_subscription_with_existing_id_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
+    await database.insert_products(product)
     users = (
         make_user(email="user1@example.com"),
         make_user(email="user2@example.com"),
     )
-    await insert_users(session, *users)
+    await database.insert_users(*users)
     subscription = make_subscription(product_id=product.id, user_id=users[0].id)
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     conflicting_subscription = make_subscription(
         id_=subscription.id, product_id=product.id, user_id=users[1].id
@@ -141,7 +137,7 @@ async def test_create_subscription_with_existing_id_fails(
         "detail": f"Subscription with ID {subscription.id} already exists."
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == (
         SubscriptionWithProduct(
             id=subscription.id, is_active=subscription.is_active, product=product
@@ -151,11 +147,11 @@ async def test_create_subscription_with_existing_id_fails(
 
 async def test_create_subscription_with_nonexistent_user_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
-    await insert_users(session, make_user())
+    await database.insert_products(product)
+    await database.insert_users(make_user())
 
     subscription_with_nonexistent_user = make_subscription(
         product_id=product.id, user_id=uuid7()
@@ -177,16 +173,16 @@ async def test_create_subscription_with_nonexistent_user_fails(
         )
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == ()
 
 
 async def test_create_subscription_with_nonexistent_product_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     user = make_user()
-    await insert_users(session, user)
+    await database.insert_users(user)
 
     subscription_with_nonexistent_product = make_subscription(
         product_id=uuid7(), user_id=user.id
@@ -209,33 +205,33 @@ async def test_create_subscription_with_nonexistent_product_fails(
         )
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == ()
 
 
 async def test_delete_subscription_removes_subscription_from_database(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
+    await database.insert_products(product)
     users = (
         make_user(email="user1@example.com"),
         make_user(email="user2@example.com"),
     )
-    await insert_users(session, *users)
+    await database.insert_users(*users)
     subscriptions = (
         make_subscription(is_active=True, product_id=product.id, user_id=users[0].id),
         make_subscription(is_active=False, product_id=product.id, user_id=users[1].id),
     )
-    await insert_subscriptions(session, *subscriptions)
+    await database.insert_subscriptions(*subscriptions)
 
     response = await client.delete(f"/subscriptions/{subscriptions[0].id}")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     assert response.content == b""
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == (
         SubscriptionWithProduct(
             id=subscriptions[1].id,
@@ -247,14 +243,14 @@ async def test_delete_subscription_removes_subscription_from_database(
 
 async def test_delete_subscription_with_nonexistent_id_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
+    await database.insert_products(product)
     user = make_user()
-    await insert_users(session, user)
+    await database.insert_users(user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     nonexistent_subscription_id = uuid7()
     response = await client.delete(f"/subscriptions/{nonexistent_subscription_id}")
@@ -264,7 +260,7 @@ async def test_delete_subscription_with_nonexistent_id_fails(
         "detail": f"Subscription with ID {nonexistent_subscription_id} does not exist."
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == (
         SubscriptionWithProduct(
             id=subscription.id, is_active=subscription.is_active, product=product
@@ -274,18 +270,18 @@ async def test_delete_subscription_with_nonexistent_id_fails(
 
 async def test_read_subscriptions_returns_all_subscriptions(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     products = (
         make_product(name="Product 1"),
         make_product(monthly_fee_in_euros=Decimal("19.99"), name="Product 2"),
     )
-    await insert_products(session, *products)
+    await database.insert_products(*products)
     users = (
         make_user(email="user1@example.com"),
         make_user(email="user2@example.com"),
     )
-    await insert_users(session, *users)
+    await database.insert_users(*users)
     subscriptions = (
         make_subscription(
             is_active=True, product_id=products[0].id, user_id=users[0].id
@@ -294,7 +290,7 @@ async def test_read_subscriptions_returns_all_subscriptions(
             is_active=False, product_id=products[1].id, user_id=users[1].id
         ),
     )
-    await insert_subscriptions(session, *subscriptions)
+    await database.insert_subscriptions(*subscriptions)
 
     response = await client.get("/subscriptions/")
 
@@ -336,14 +332,14 @@ async def test_read_subscriptions_returns_empty_list_when_no_subscriptions(
 
 async def test_read_subscription_by_id_returns_subscription(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
+    await database.insert_products(product)
     user = make_user()
-    await insert_users(session, user)
+    await database.insert_users(user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     response = await client.get(f"/subscriptions/{subscription.id}")
 
@@ -374,22 +370,22 @@ async def test_read_subscription_by_id_returns_404_when_subscription_does_not_ex
 
 async def test_update_subscription_updates_subscription_in_database(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     products = (
         make_product(name="Product 1"),
         make_product(name="Product 2"),
     )
-    await insert_products(session, *products)
+    await database.insert_products(*products)
     users = (
         make_user(email="user1@example.com"),
         make_user(email="user2@example.com"),
     )
-    await insert_users(session, *users)
+    await database.insert_users(*users)
     subscription = make_subscription(
         is_active=True, product_id=products[0].id, user_id=users[0].id
     )
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     updated_subscription = make_subscription(
         id_=subscription.id,
@@ -418,7 +414,7 @@ async def test_update_subscription_updates_subscription_in_database(
         },
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == (
         SubscriptionWithProduct(
             id=updated_subscription.id,
@@ -431,18 +427,18 @@ async def test_update_subscription_updates_subscription_in_database(
 @pytest.mark.parametrize("product_status", ["draft", "deprecated"])
 async def test_update_subscription_to_non_published_product_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
     product_status: ProductStatus,
 ) -> None:
     published_product = make_product(name="Published Product", status="published")
     non_published_product = make_product(
         name="Non-Published Product", status=product_status
     )
-    await insert_products(session, published_product, non_published_product)
+    await database.insert_products(published_product, non_published_product)
     user = make_user()
-    await insert_users(session, user)
+    await database.insert_users(user)
     subscription = make_subscription(product_id=published_product.id, user_id=user.id)
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     response = await client.put(
         f"/subscriptions/{subscription.id}",
@@ -460,7 +456,7 @@ async def test_update_subscription_to_non_published_product_fails(
         )
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == (
         SubscriptionWithProduct(
             id=subscription.id,
@@ -472,14 +468,14 @@ async def test_update_subscription_to_non_published_product_fails(
 
 async def test_update_subscription_with_nonexistent_id_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
+    await database.insert_products(product)
     user = make_user()
-    await insert_users(session, user)
+    await database.insert_users(user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     nonexistent_subscription = make_subscription(product_id=product.id, user_id=user.id)
     response = await client.put(
@@ -496,7 +492,7 @@ async def test_update_subscription_with_nonexistent_id_fails(
         "detail": f"Subscription with ID {nonexistent_subscription.id} does not exist."
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == (
         SubscriptionWithProduct(
             id=subscription.id, is_active=subscription.is_active, product=product
@@ -506,14 +502,14 @@ async def test_update_subscription_with_nonexistent_id_fails(
 
 async def test_update_subscription_with_nonexistent_user_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
+    await database.insert_products(product)
     user = make_user()
-    await insert_users(session, user)
+    await database.insert_users(user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     subscription_with_nonexistent_user = make_subscription(
         id_=subscription.id, product_id=product.id, user_id=uuid7()
@@ -534,7 +530,7 @@ async def test_update_subscription_with_nonexistent_user_fails(
         )
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == (
         SubscriptionWithProduct(
             id=subscription.id, is_active=subscription.is_active, product=product
@@ -544,14 +540,14 @@ async def test_update_subscription_with_nonexistent_user_fails(
 
 async def test_update_subscription_with_nonexistent_product_fails(
     client: AsyncClient,
-    session: AsyncSession,
+    database: Database,
 ) -> None:
     product = make_product()
-    await insert_products(session, product)
+    await database.insert_products(product)
     user = make_user()
-    await insert_users(session, user)
+    await database.insert_users(user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
-    await insert_subscriptions(session, subscription)
+    await database.insert_subscriptions(subscription)
 
     subscription_with_nonexistent_product = make_subscription(
         id_=subscription.id, product_id=uuid7(), user_id=user.id
@@ -573,7 +569,7 @@ async def test_update_subscription_with_nonexistent_product_fails(
         )
     }
 
-    subscriptions_in_database = await select_subscriptions(session)
+    subscriptions_in_database = await database.select_subscriptions()
     assert subscriptions_in_database == (
         SubscriptionWithProduct(
             id=subscription.id, is_active=subscription.is_active, product=product
