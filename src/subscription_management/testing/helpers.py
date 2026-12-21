@@ -91,8 +91,8 @@ class Database:
 
     def _make_subscription_repository(self) -> SubscriptionRepository:
         return SubscriptionRepository(
-            ProductRepository(self._session),
             self._session,
+            ProductRepository(self._session),
             UserRepository(self._session),
         )
 

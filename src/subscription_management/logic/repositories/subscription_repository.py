@@ -52,8 +52,8 @@ class SubscriptionRepository:
         SubscriptionModel.product
     )
 
-    _product_repository: ProductRepositoryDep
     _session: AsyncSessionDep
+    _product_repository: ProductRepositoryDep
     _user_repository: UserRepositoryDep
 
     def _ensure_that_product_and_user_exist(
