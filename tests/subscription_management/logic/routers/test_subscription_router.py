@@ -8,6 +8,9 @@ from fastapi import status
 from subscription_management.data_structures.domain.subscription import (
     SubscriptionWithProduct,
 )
+from subscription_management.data_structures.domain.user import (
+    UserWithSubscriptionsWithProducts,
+)
 from subscription_management.testing.helpers import (
     make_product,
     make_subscription,
@@ -60,15 +63,28 @@ async def test_create_subscription_adds_subscription_to_database(
     }
 
     subscriptions_in_database = await database_helper.select_subscriptions()
+    expected_subscription = SubscriptionWithProduct(
+        id=subscription.id, is_active=subscription.is_active, product=product
+    )
+    expected_new_subscription = SubscriptionWithProduct(
+        id=new_subscription.id, is_active=new_subscription.is_active, product=product
+    )
     assert frozenset(subscriptions_in_database) == frozenset(
+        (expected_subscription, expected_new_subscription)
+    )
+
+    users_in_database = await database_helper.select_users()
+    assert frozenset(users_in_database) == frozenset(
         (
-            SubscriptionWithProduct(
-                id=subscription.id, is_active=subscription.is_active, product=product
+            UserWithSubscriptionsWithProducts(
+                id=users[0].id,
+                email=users[0].email,
+                subscriptions_with_products=(expected_subscription,),
             ),
-            SubscriptionWithProduct(
-                id=new_subscription.id,
-                is_active=new_subscription.is_active,
-                product=product,
+            UserWithSubscriptionsWithProducts(
+                id=users[1].id,
+                email=users[1].email,
+                subscriptions_with_products=(expected_new_subscription,),
             ),
         )
     )
@@ -411,12 +427,27 @@ async def test_update_subscription_updates_subscription_in_database(
     }
 
     subscriptions_in_database = await database_helper.select_subscriptions()
-    assert subscriptions_in_database == (
-        SubscriptionWithProduct(
-            id=updated_subscription.id,
-            is_active=updated_subscription.is_active,
-            product=products[1],
-        ),
+    expected_subscription = SubscriptionWithProduct(
+        id=updated_subscription.id,
+        is_active=updated_subscription.is_active,
+        product=products[1],
+    )
+    assert subscriptions_in_database == (expected_subscription,)
+
+    users_in_database = await database_helper.select_users()
+    assert frozenset(users_in_database) == frozenset(
+        (
+            UserWithSubscriptionsWithProducts(
+                id=users[0].id,
+                email=users[0].email,
+                subscriptions_with_products=(),
+            ),
+            UserWithSubscriptionsWithProducts(
+                id=users[1].id,
+                email=users[1].email,
+                subscriptions_with_products=(expected_subscription,),
+            ),
+        )
     )
 
 
