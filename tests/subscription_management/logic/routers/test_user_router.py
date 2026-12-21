@@ -20,18 +20,18 @@ from subscription_management.testing.helpers import (
 if TYPE_CHECKING:
     from httpx2 import AsyncClient
 
-    from subscription_management.testing.helpers import Database
+    from subscription_management.testing.helpers import DatabaseHelper
 
 
 async def test_create_user_adds_additional_user_to_database(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     users = (
         make_user(email="spam@foo.org"),
         make_user(email="ham@bar.com"),
     )
-    await database.insert_users(*users)
+    await database_helper.insert_users(*users)
 
     additional_user = make_user(email="test@baz.com")
     additional_user_json = {
@@ -43,7 +43,7 @@ async def test_create_user_adds_additional_user_to_database(
     assert response.status_code == status.HTTP_201_CREATED
     assert response.json() == additional_user_json | {"subscriptions": []}
 
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert frozenset(users_in_database) == frozenset(
         UserWithSubscriptionsWithProducts(
             id=user.id,
@@ -56,10 +56,10 @@ async def test_create_user_adds_additional_user_to_database(
 
 async def test_create_user_with_existing_email_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     user = make_user()
-    await database.insert_users(user)
+    await database_helper.insert_users(user)
 
     conflicting_user = make_user(email=user.email)
     response = await client.post(
@@ -72,7 +72,7 @@ async def test_create_user_with_existing_email_fails(
         "detail": f"User with email {user.email} already exists."
     }
 
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert users_in_database == (
         UserWithSubscriptionsWithProducts(
             id=user.id,
@@ -84,10 +84,10 @@ async def test_create_user_with_existing_email_fails(
 
 async def test_create_user_with_existing_id_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     user = make_user()
-    await database.insert_users(user)
+    await database_helper.insert_users(user)
 
     conflicting_user = make_user(id_=user.id, email="ham@bar.com")
     response = await client.post(
@@ -98,7 +98,7 @@ async def test_create_user_with_existing_id_fails(
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {"detail": f"User with ID {user.id} already exists."}
 
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert users_in_database == (
         UserWithSubscriptionsWithProducts(
             id=user.id,
@@ -110,20 +110,20 @@ async def test_create_user_with_existing_id_fails(
 
 async def test_delete_user_removes_user_from_database(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     users = (
         make_user(email="spam@foo.org"),
         make_user(email="ham@bar.com"),
     )
-    await database.insert_users(*users)
+    await database_helper.insert_users(*users)
 
     response = await client.delete(f"/users/{users[0].id}")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     assert response.content == b""
 
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert users_in_database == (
         UserWithSubscriptionsWithProducts(
             id=users[1].id,
@@ -135,10 +135,10 @@ async def test_delete_user_removes_user_from_database(
 
 async def test_delete_user_with_nonexistent_id_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     user = make_user()
-    await database.insert_users(user)
+    await database_helper.insert_users(user)
 
     nonexistent_user_id = uuid7()
     response = await client.delete(f"/users/{nonexistent_user_id}")
@@ -148,7 +148,7 @@ async def test_delete_user_with_nonexistent_id_fails(
         "detail": f"User with ID {nonexistent_user_id} does not exist."
     }
 
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert users_in_database == (
         UserWithSubscriptionsWithProducts(
             id=user.id,
@@ -160,39 +160,39 @@ async def test_delete_user_with_nonexistent_id_fails(
 
 async def test_delete_user_also_removes_subscriptions_but_keeps_products(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     products = (
         make_product(name="Product 1"),
         make_product(monthly_fee_in_euros=Decimal("19.99"), name="Product 2"),
     )
-    await database.insert_products(*products)
+    await database_helper.insert_products(*products)
     users = (
         make_user(email="user1@example.com"),
         make_user(email="user2@example.com"),
     )
-    await database.insert_users(*users)
+    await database_helper.insert_users(*users)
     subscriptions = (
         make_subscription(product_id=products[0].id, user_id=users[0].id),
         make_subscription(product_id=products[1].id, user_id=users[1].id),
     )
-    await database.insert_subscriptions(*subscriptions)
+    await database_helper.insert_subscriptions(*subscriptions)
 
     response = await client.delete(f"/users/{users[0].id}")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     assert response.content == b""
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert frozenset(products_in_database) == frozenset(products)
-    subscriptions_in_database = await database.select_subscriptions()
+    subscriptions_in_database = await database_helper.select_subscriptions()
     expected_subscription_with_product = SubscriptionWithProduct(
         id=subscriptions[1].id,
         is_active=subscriptions[1].is_active,
         product=products[1],
     )
     assert subscriptions_in_database == (expected_subscription_with_product,)
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert users_in_database == (
         UserWithSubscriptionsWithProducts(
             id=users[1].id,
@@ -204,14 +204,14 @@ async def test_delete_user_also_removes_subscriptions_but_keeps_products(
 
 async def test_read_user_by_email_returns_user(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product()
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
     user = make_user()
-    await database.insert_users(user)
+    await database_helper.insert_users(user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
-    await database.insert_subscriptions(subscription)
+    await database_helper.insert_subscriptions(subscription)
 
     response = await client.get(f"/users/by-email/{user.email}")
 
@@ -236,9 +236,9 @@ async def test_read_user_by_email_returns_user(
 
 async def test_read_user_by_email_with_nonexistent_email_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
-    await database.insert_users(make_user())
+    await database_helper.insert_users(make_user())
 
     nonexistent_email = "nonexistent@example.com"
     response = await client.get(f"/users/by-email/{nonexistent_email}")
@@ -251,14 +251,14 @@ async def test_read_user_by_email_with_nonexistent_email_fails(
 
 async def test_read_user_by_id_returns_user(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product()
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
     user = make_user()
-    await database.insert_users(user)
+    await database_helper.insert_users(user)
     subscription = make_subscription(product_id=product.id, user_id=user.id)
-    await database.insert_subscriptions(subscription)
+    await database_helper.insert_subscriptions(subscription)
 
     response = await client.get(f"/users/{user.id}")
 
@@ -283,9 +283,9 @@ async def test_read_user_by_id_returns_user(
 
 async def test_read_user_by_id_with_nonexistent_id_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
-    await database.insert_users(make_user())
+    await database_helper.insert_users(make_user())
 
     nonexistent_user_id = uuid7()
     response = await client.get(f"/users/{nonexistent_user_id}")
@@ -298,17 +298,17 @@ async def test_read_user_by_id_with_nonexistent_id_fails(
 
 async def test_read_users_returns_all_users(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product()
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
     users = (
         make_user(email="user1@example.com"),
         make_user(email="user2@example.com"),
     )
-    await database.insert_users(*users)
+    await database_helper.insert_users(*users)
     subscription = make_subscription(product_id=product.id, user_id=users[0].id)
-    await database.insert_subscriptions(subscription)
+    await database_helper.insert_subscriptions(subscription)
 
     response = await client.get("/users/")
 
@@ -351,13 +351,13 @@ async def test_read_users_returns_empty_list_when_no_users(
 
 async def test_update_user_modifies_user_in_database(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     users = (
         make_user(email="original@example.com"),
         make_user(email="other@example.com"),
     )
-    await database.insert_users(*users)
+    await database_helper.insert_users(*users)
 
     new_email = "updated@example.com"
     response = await client.put(f"/users/{users[0].id}", json={"email": new_email})
@@ -369,7 +369,7 @@ async def test_update_user_modifies_user_in_database(
         "subscriptions": [],
     }
 
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert frozenset(users_in_database) == frozenset(
         (
             UserWithSubscriptionsWithProducts(
@@ -388,10 +388,10 @@ async def test_update_user_modifies_user_in_database(
 
 async def test_update_user_with_nonexistent_id_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     user = make_user()
-    await database.insert_users(user)
+    await database_helper.insert_users(user)
 
     nonexistent_user_id = uuid7()
     response = await client.put(
@@ -403,7 +403,7 @@ async def test_update_user_with_nonexistent_id_fails(
         "detail": f"User with ID {nonexistent_user_id} does not exist."
     }
 
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert users_in_database == (
         UserWithSubscriptionsWithProducts(
             id=user.id,
@@ -415,13 +415,13 @@ async def test_update_user_with_nonexistent_id_fails(
 
 async def test_update_user_with_existing_email_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     users = (
         make_user(email="original@example.com"),
         make_user(email="existing@example.com"),
     )
-    await database.insert_users(*users)
+    await database_helper.insert_users(*users)
 
     response = await client.put(f"/users/{users[0].id}", json={"email": users[1].email})
 
@@ -430,7 +430,7 @@ async def test_update_user_with_existing_email_fails(
         "detail": f"User with email {users[1].email} already exists."
     }
 
-    users_in_database = await database.select_users()
+    users_in_database = await database_helper.select_users()
     assert frozenset(users_in_database) == frozenset(
         (
             UserWithSubscriptionsWithProducts(

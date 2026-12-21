@@ -6,7 +6,7 @@ from subscription_management.logic.database import (
     create_and_initialize_async_engine,
     create_async_session,
 )
-from subscription_management.testing.helpers import Database
+from subscription_management.testing.helpers import DatabaseHelper
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -22,8 +22,8 @@ def _database_url(tmp_path: Path) -> str:
 
 
 @pytest.fixture
-async def database(session: AsyncSession) -> Database:
-    return Database(session)
+async def database_helper(session: AsyncSession) -> DatabaseHelper:
+    return DatabaseHelper(session)
 
 
 @pytest.fixture

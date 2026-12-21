@@ -15,18 +15,18 @@ if TYPE_CHECKING:
     from httpx2 import AsyncClient
 
     from subscription_management.data_structures.domain.product import ProductStatus
-    from subscription_management.testing.helpers import Database
+    from subscription_management.testing.helpers import DatabaseHelper
 
 
 async def test_create_product_adds_additional_product_to_database(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     products = (
         make_product(name="Product 1"),
         make_product(name="Product 2"),
     )
-    await database.insert_products(*products)
+    await database_helper.insert_products(*products)
 
     additional_product = make_product(name="Product 3")
     additional_product_json = {
@@ -40,16 +40,16 @@ async def test_create_product_adds_additional_product_to_database(
     assert response.status_code == status.HTTP_201_CREATED
     assert response.json() == additional_product_json
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert frozenset(products_in_database) == frozenset((*products, additional_product))
 
 
 async def test_create_product_with_existing_id_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product(name="Some Product")
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     conflicting_product = make_product(id_=product.id, name="Different Product")
     response = await client.post(
@@ -67,16 +67,16 @@ async def test_create_product_with_existing_id_fails(
         "detail": f"Product with ID {product.id} already exists."
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (product,)
 
 
 async def test_create_product_with_existing_name_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product()
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     conflicting_product = make_product(name=product.name)
     response = await client.post(
@@ -94,33 +94,33 @@ async def test_create_product_with_existing_name_fails(
         "detail": f"Product with name {product.name} already exists."
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (product,)
 
 
 async def test_delete_product_removes_draft_product_from_database(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     draft_product = make_product(name="Product 1", status="draft")
     published_product = make_product(name="Product 2", status="published")
-    await database.insert_products(draft_product, published_product)
+    await database_helper.insert_products(draft_product, published_product)
 
     response = await client.delete(f"/products/{draft_product.id}")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     assert response.content == b""
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (published_product,)
 
 
 async def test_delete_product_with_nonexistent_id_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product()
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     nonexistent_product_id = uuid7()
     response = await client.delete(f"/products/{nonexistent_product_id}")
@@ -130,7 +130,7 @@ async def test_delete_product_with_nonexistent_id_fails(
         "detail": f"Product with ID {nonexistent_product_id} does not exist."
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (product,)
 
 
@@ -138,10 +138,10 @@ async def test_delete_product_with_nonexistent_id_fails(
 async def test_delete_product_with_non_draft_status_fails(
     client: AsyncClient,
     product_status: ProductStatus,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product(status=product_status)
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     response = await client.delete(f"/products/{product.id}")
 
@@ -153,16 +153,16 @@ async def test_delete_product_with_non_draft_status_fails(
         )
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (product,)
 
 
 async def test_read_product_by_id_returns_product(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product()
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     response = await client.get(f"/products/{product.id}")
 
@@ -177,9 +177,9 @@ async def test_read_product_by_id_returns_product(
 
 async def test_read_product_by_id_with_nonexistent_id_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
-    await database.insert_products(make_product())
+    await database_helper.insert_products(make_product())
 
     nonexistent_product_id = uuid7()
     response = await client.get(f"/products/{nonexistent_product_id}")
@@ -192,10 +192,10 @@ async def test_read_product_by_id_with_nonexistent_id_fails(
 
 async def test_read_product_by_name_returns_product(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product()
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     response = await client.get(f"/products/by-name/{product.name}")
 
@@ -210,9 +210,9 @@ async def test_read_product_by_name_returns_product(
 
 async def test_read_product_by_name_with_nonexistent_name_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
-    await database.insert_products(make_product())
+    await database_helper.insert_products(make_product())
 
     nonexistent_product_name = "Nonexistent Product"
     response = await client.get(f"/products/by-name/{nonexistent_product_name}")
@@ -225,13 +225,13 @@ async def test_read_product_by_name_with_nonexistent_name_fails(
 
 async def test_read_products_returns_all_products(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     products = (
         make_product(monthly_fee_in_euros=Decimal("4.99"), name="Product 1"),
         make_product(monthly_fee_in_euros=Decimal("2.99"), name="Product 2"),
     )
-    await database.insert_products(*products)
+    await database_helper.insert_products(*products)
 
     response = await client.get("/products/")
 
@@ -259,11 +259,11 @@ async def test_read_products_returns_empty_list_when_no_products(
 @pytest.mark.parametrize("product_status", ["published", "deprecated"])
 async def test_update_product_cannot_change_non_status_attributes_of_published_product(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
     product_status: ProductStatus,
 ) -> None:
     product = make_product(status=product_status)
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     response = await client.put(
         f"/products/{product.id}",
@@ -282,19 +282,19 @@ async def test_update_product_cannot_change_non_status_attributes_of_published_p
         )
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (product,)
 
 
 async def test_update_product_modifies_product_in_database(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     products = (
         make_product(name="Original Product", status="draft"),
         make_product(name="Other Product", status="draft"),
     )
-    await database.insert_products(*products)
+    await database_helper.insert_products(*products)
 
     updated_product = dataclasses.replace(
         products[0], name="Updated Product", status="published"
@@ -314,7 +314,7 @@ async def test_update_product_modifies_product_in_database(
         "id": str(updated_product.id)
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert frozenset(products_in_database) == frozenset((updated_product, products[1]))
 
 
@@ -324,12 +324,12 @@ async def test_update_product_modifies_product_in_database(
 )
 async def test_update_product_status_forbidden_transitions_fail(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
     initial_status: ProductStatus,
     target_status: ProductStatus,
 ) -> None:
     product = make_product(status=initial_status)
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     response = await client.put(
         f"/products/{product.id}",
@@ -348,19 +348,19 @@ async def test_update_product_status_forbidden_transitions_fail(
         )
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (product,)
 
 
 async def test_update_product_with_existing_name_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     products = (
         make_product(name="Original Product", status="draft"),
         make_product(name="Existing Product", status="draft"),
     )
-    await database.insert_products(*products)
+    await database_helper.insert_products(*products)
 
     response = await client.put(
         f"/products/{products[0].id}",
@@ -376,16 +376,16 @@ async def test_update_product_with_existing_name_fails(
         "detail": f"Product with name '{products[1].name}' already exists."
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert frozenset(products_in_database) == frozenset(products)
 
 
 async def test_update_product_with_nonexistent_id_fails(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
 ) -> None:
     product = make_product()
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     nonexistent_product_id = uuid7()
     response = await client.put(
@@ -402,18 +402,18 @@ async def test_update_product_with_nonexistent_id_fails(
         "detail": f"Product with ID {nonexistent_product_id} does not exist."
     }
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (product,)
 
 
 @pytest.mark.parametrize("product_status", ["draft", "published", "deprecated"])
 async def test_update_product_without_changes_succeeds(
     client: AsyncClient,
-    database: Database,
+    database_helper: DatabaseHelper,
     product_status: ProductStatus,
 ) -> None:
     product = make_product(status=product_status)
-    await database.insert_products(product)
+    await database_helper.insert_products(product)
 
     product_json_without_id = {
         "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
@@ -425,5 +425,5 @@ async def test_update_product_without_changes_succeeds(
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == product_json_without_id | {"id": str(product.id)}
 
-    products_in_database = await database.select_products()
+    products_in_database = await database_helper.select_products()
     assert products_in_database == (product,)

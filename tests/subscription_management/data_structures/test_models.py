@@ -14,15 +14,15 @@ from subscription_management.testing.helpers import (
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from subscription_management.testing.helpers import Database
+    from subscription_management.testing.helpers import DatabaseHelper
 
 
 class TestSubscriptionModel:
     async def test_foreign_key_relationships_are_validated_on_insert(
-        self, database: Database, session: AsyncSession
+        self, database_helper: DatabaseHelper, session: AsyncSession
     ) -> None:
         product = make_product()
-        await database.insert_products(product)
+        await database_helper.insert_products(product)
 
         subscription_model_with_nonexistent_user = SubscriptionModel(
             id=uuid7(),
@@ -35,13 +35,13 @@ class TestSubscriptionModel:
                 session.add(subscription_model_with_nonexistent_user)
 
     async def test_subscriptions_are_deleted_on_user_deletion(
-        self, database: Database, session: AsyncSession
+        self, database_helper: DatabaseHelper, session: AsyncSession
     ) -> None:
         product = make_product()
-        await database.insert_products(product)
+        await database_helper.insert_products(product)
         user = make_user()
-        await database.insert_users(user)
-        await database.insert_subscriptions(
+        await database_helper.insert_users(user)
+        await database_helper.insert_subscriptions(
             make_subscription(product_id=product.id, user_id=user.id)
         )
 
@@ -50,5 +50,5 @@ class TestSubscriptionModel:
             assert user_model is not None
             await session.delete(user_model)
 
-        subscriptions = await database.select_subscriptions()
+        subscriptions = await database_helper.select_subscriptions()
         assert subscriptions == ()

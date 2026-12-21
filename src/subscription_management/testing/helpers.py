@@ -86,7 +86,7 @@ def sort_by_json_representation(objects: Iterable[object]) -> list[object]:
 
 @final
 @dataclass(frozen=True, slots=True)
-class Database:
+class DatabaseHelper:
     _session: AsyncSession
 
     def _make_subscription_repository(self) -> SubscriptionRepository:
