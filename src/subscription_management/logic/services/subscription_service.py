@@ -48,25 +48,33 @@ class SubscriptionService:
 
     @staticmethod
     def _ensure_product_status_is_published(
-        product: Product,
-    ) -> Result[ProductNotSubscribableBecauseStatusError, None]:
+        product: Product, subscription: SubscriptionWithUserIdAndProductId
+    ) -> Result[
+        ProductNotSubscribableBecauseStatusError,
+        SubscriptionWithUserIdAndProductId,
+    ]:
         match product.status:
             case "draft" | "deprecated":
                 return "failure", ProductNotSubscribableBecauseStatusError(
                     id=product.id, status=product.status
                 )
             case "published":
-                return "success", None
+                return "success", subscription
             case _:  # pragma: no cover
                 assert_never(product.status)  # pyright: ignore[reportUnreachable]
 
     def _read_product_and_ensure_status_is_published(
         self, subscription: SubscriptionWithUserIdAndProductId
-    ) -> AwaitableResult[_ProductNotSubscribableError, None]:
+    ) -> AwaitableResult[
+        _ProductNotSubscribableError, SubscriptionWithUserIdAndProductId
+    ]:
         return (
             Wrapper(subscription.product_id)
             .map_to_awaitable_result(self._product_repository.read_product_by_id)
-            .map_success_to_result(self._ensure_product_status_is_published)
+            .map_success_to_result(
+                self._ensure_product_status_is_published,
+                subscription=subscription,
+            )
             .core
         )
 
@@ -80,7 +88,7 @@ class SubscriptionService:
     ]:
         return (
             Wrapper(subscription)
-            .tap_to_awaitable_result(self._read_product_and_ensure_status_is_published)
+            .map_to_awaitable_result(self._read_product_and_ensure_status_is_published)
             .map_success_to_awaitable_result(
                 self._subscription_repository.create_subscription
             )
@@ -110,7 +118,7 @@ class SubscriptionService:
     ]:
         return (
             Wrapper(subscription)
-            .tap_to_awaitable_result(self._read_product_and_ensure_status_is_published)
+            .map_to_awaitable_result(self._read_product_and_ensure_status_is_published)
             .map_success_to_awaitable_result(
                 self._subscription_repository.update_subscription
             )
