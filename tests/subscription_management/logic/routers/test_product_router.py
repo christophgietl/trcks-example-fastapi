@@ -373,7 +373,7 @@ async def test_update_product_with_existing_name_fails(
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {
-        "detail": f"Product with name '{products[1].name}' already exists."
+        "detail": f"Product with name {products[1].name} already exists."
     }
 
     products_in_database = await database_helper.select_products()

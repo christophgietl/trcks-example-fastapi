@@ -196,7 +196,7 @@ async def update_product(
         case ("failure", ProductWithNameAlreadyExistsError(name=name)):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Product with name '{name}' already exists.",
+                detail=f"Product with name {name} already exists.",
             )
         case (
             "failure",
