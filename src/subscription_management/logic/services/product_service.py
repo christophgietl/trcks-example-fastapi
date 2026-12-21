@@ -5,6 +5,13 @@ from typing import TYPE_CHECKING, Annotated, assert_never, final
 from fastapi import Depends
 from trcks.oop import Wrapper
 
+from subscription_management.data_structures.domain.do_not_update import (
+    DO_NOT_UPDATE,
+)
+from subscription_management.data_structures.domain.product import (
+    Product,
+    ProductUpdate,
+)
 from subscription_management.data_structures.domain.product_error import (
     ProductNotDeletableBecauseStatusError,
     ProductPayloadNotUpdatableBecauseStatusError,
@@ -22,8 +29,6 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from trcks import AwaitableResult, AwaitableTuple, Result
-
-    from subscription_management.data_structures.domain.product import Product
 
 type _DeleteProductError = (
     ProductNotDeletableBecauseStatusError | ProductWithIdDoesNotExistError
@@ -91,10 +96,25 @@ class ProductService:
             case _ as status_update:  # pragma: no cover
                 assert_never(status_update)  # pyright: ignore[reportUnreachable]
 
+    @staticmethod
+    def _merge_with_update(before: Product, update: ProductUpdate) -> Product:
+        return Product(
+            id=before.id,
+            monthly_fee_in_euros=(
+                before.monthly_fee_in_euros
+                if update.monthly_fee_in_euros is DO_NOT_UPDATE
+                else update.monthly_fee_in_euros
+            ),
+            name=(before.name if update.name is DO_NOT_UPDATE else update.name),
+            status=(before.status if update.status is DO_NOT_UPDATE else update.status),
+        )
+
     @classmethod
     def _update_product(
-        cls, before: Product, after: Product
+        cls, before: Product, update: ProductUpdate
     ) -> Result[_UpdateNotAllowedError, Product]:
+        after = cls._merge_with_update(before, update)
+
         status_result = cls._ensure_that_status_update_is_allowed(before, after)
         if status_result[0] == "failure":
             return status_result
@@ -137,7 +157,7 @@ class ProductService:
         return self._product_repository.read_products()
 
     def update_product(
-        self, product: Product
+        self, update: ProductUpdate
     ) -> AwaitableResult[
         _UpdateNotAllowedError
         | ProductWithIdDoesNotExistError
@@ -145,9 +165,9 @@ class ProductService:
         Product,
     ]:
         return (
-            Wrapper(product.id)
+            Wrapper(update.id)
             .map_to_awaitable_result(self._product_repository.read_product_by_id)
-            .map_success_to_result(self._update_product, after=product)
+            .map_success_to_result(self._update_product, update=update)
             .map_success_to_awaitable_result(self._product_repository.update_product)
             .core
         )

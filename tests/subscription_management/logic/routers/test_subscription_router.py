@@ -1,3 +1,4 @@
+import dataclasses
 from decimal import Decimal
 from typing import TYPE_CHECKING
 from uuid import uuid7
@@ -380,6 +381,51 @@ async def test_read_subscription_by_id_returns_404_when_subscription_does_not_ex
     }
 
 
+async def test_update_subscription_partially_modifies_subscription_in_database(
+    client: AsyncClient,
+    database_helper: DatabaseHelper,
+) -> None:
+    products = (
+        make_product(name="Product 1"),
+        make_product(monthly_fee_in_euros=Decimal("19.99"), name="Product 2"),
+    )
+    await database_helper.insert_products(*products)
+    users = (
+        make_user(email="user1@example.com"),
+        make_user(email="user2@example.com"),
+    )
+    await database_helper.insert_users(*users)
+    subscription = make_subscription(
+        is_active=True, product_id=products[0].id, user_id=users[0].id
+    )
+    await database_helper.insert_subscriptions(subscription)
+
+    response = await client.put(
+        f"/subscriptions/{subscription.id}", json={"is_active": False}
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {
+        "id": str(subscription.id),
+        "is_active": False,
+        "product": {
+            "id": str(products[0].id),
+            "monthly_fee_in_euros": str(products[0].monthly_fee_in_euros),
+            "name": products[0].name,
+            "status": products[0].status,
+        },
+    }
+
+    subscriptions_in_database = await database_helper.select_subscriptions()
+    assert subscriptions_in_database == (
+        SubscriptionWithProduct(
+            id=subscription.id,
+            is_active=False,
+            product=products[0],
+        ),
+    )
+
+
 async def test_update_subscription_updates_subscription_in_database(
     client: AsyncClient,
     database_helper: DatabaseHelper,
@@ -489,6 +535,80 @@ async def test_update_subscription_to_non_published_product_fails(
             id=subscription.id,
             is_active=subscription.is_active,
             product=published_product,
+        ),
+    )
+
+
+async def test_update_subscription_with_current_non_published_product_fails(
+    client: AsyncClient,
+    database_helper: DatabaseHelper,
+) -> None:
+    product = make_product()
+    await database_helper.insert_products(product)
+    user = make_user()
+    await database_helper.insert_users(user)
+    subscription = make_subscription(product_id=product.id, user_id=user.id)
+    await database_helper.insert_subscriptions(subscription)
+
+    deprecated_product = dataclasses.replace(product, status="deprecated")
+    response = await client.put(
+        f"/products/{product.id}",
+        json={
+            "monthly_fee_in_euros": str(deprecated_product.monthly_fee_in_euros),
+            "name": deprecated_product.name,
+            "status": deprecated_product.status,
+        },
+    )
+    assert response.status_code == status.HTTP_200_OK
+
+    response = await client.put(f"/subscriptions/{subscription.id}", json={})
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.json() == {
+        "detail": f"Product with ID {product.id} is in deprecated status."
+    }
+
+    subscriptions_in_database = await database_helper.select_subscriptions()
+    assert subscriptions_in_database == (
+        SubscriptionWithProduct(
+            id=subscription.id,
+            is_active=subscription.is_active,
+            product=deprecated_product,
+        ),
+    )
+
+
+async def test_update_subscription_with_empty_body_succeeds(
+    client: AsyncClient,
+    database_helper: DatabaseHelper,
+) -> None:
+    product = make_product(name="Product 1")
+    await database_helper.insert_products(product)
+    user = make_user()
+    await database_helper.insert_users(user)
+    subscription = make_subscription(product_id=product.id, user_id=user.id)
+    await database_helper.insert_subscriptions(subscription)
+
+    response = await client.put(f"/subscriptions/{subscription.id}", json={})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {
+        "id": str(subscription.id),
+        "is_active": subscription.is_active,
+        "product": {
+            "id": str(product.id),
+            "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
+            "name": product.name,
+            "status": product.status,
+        },
+    }
+
+    subscriptions_in_database = await database_helper.select_subscriptions()
+    assert subscriptions_in_database == (
+        SubscriptionWithProduct(
+            id=subscription.id,
+            is_active=subscription.is_active,
+            product=product,
         ),
     )
 

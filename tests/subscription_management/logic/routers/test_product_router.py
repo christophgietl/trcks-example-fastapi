@@ -321,6 +321,60 @@ async def test_update_product_modifies_product_in_database(
     assert frozenset(products_in_database) == frozenset((updated_product, products[1]))
 
 
+async def test_update_product_partially_modifies_product_in_database(
+    client: AsyncClient,
+    database_helper: DatabaseHelper,
+) -> None:
+    product = make_product(
+        monthly_fee_in_euros=Decimal("4.50"),
+        name="Original Product",
+        status="draft",
+    )
+    await database_helper.insert_products(product)
+
+    response = await client.put(
+        f"/products/{product.id}",
+        json={"name": "Updated Product"},
+    )
+
+    updated_product = dataclasses.replace(product, name="Updated Product")
+    updated_product_json_without_id = {
+        "monthly_fee_in_euros": str(updated_product.monthly_fee_in_euros),
+        "name": updated_product.name,
+        "status": updated_product.status,
+    }
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == updated_product_json_without_id | {"id": str(product.id)}
+
+    products_in_database = await database_helper.select_products()
+    assert products_in_database == (updated_product,)
+
+
+async def test_update_product_partially_updates_status_of_published_product(
+    client: AsyncClient,
+    database_helper: DatabaseHelper,
+) -> None:
+    product = make_product(monthly_fee_in_euros=Decimal("4.50"), status="published")
+    await database_helper.insert_products(product)
+
+    response = await client.put(
+        f"/products/{product.id}",
+        json={"status": "deprecated"},
+    )
+
+    updated_product = dataclasses.replace(product, status="deprecated")
+    updated_product_json_without_id = {
+        "monthly_fee_in_euros": str(updated_product.monthly_fee_in_euros),
+        "name": updated_product.name,
+        "status": updated_product.status,
+    }
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == updated_product_json_without_id | {"id": str(product.id)}
+
+    products_in_database = await database_helper.select_products()
+    assert products_in_database == (updated_product,)
+
+
 @pytest.mark.parametrize(
     ("initial_status", "target_status"),
     [("draft", "published"), ("draft", "deprecated"), ("published", "deprecated")],
@@ -377,6 +431,27 @@ async def test_update_product_status_forbidden_transitions_fail(
             f"Product with ID {product.id} cannot change status from "
             f"{initial_status} to {target_status}."
         )
+    }
+
+    products_in_database = await database_helper.select_products()
+    assert products_in_database == (product,)
+
+
+async def test_update_product_with_empty_body_succeeds(
+    client: AsyncClient,
+    database_helper: DatabaseHelper,
+) -> None:
+    product = make_product(monthly_fee_in_euros=Decimal("7.77"))
+    await database_helper.insert_products(product)
+
+    response = await client.put(f"/products/{product.id}", json={})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {
+        "id": str(product.id),
+        "monthly_fee_in_euros": str(product.monthly_fee_in_euros),
+        "name": product.name,
+        "status": product.status,
     }
 
     products_in_database = await database_helper.select_products()
