@@ -63,16 +63,16 @@ def make_product(
 
 def make_subscription(
     *,
-    user_id: UUID,
-    product_id: UUID,
     id_: UUID | None = None,
     is_active: bool = True,
+    product_id: UUID | None = None,
+    user_id: UUID | None = None,
 ) -> SubscriptionWithUserIdAndProductId:
     return SubscriptionWithUserIdAndProductId(
         id=id_ or uuid7(),
         is_active=is_active,
-        user_id=user_id,
-        product_id=product_id,
+        user_id=user_id or uuid7(),
+        product_id=product_id or uuid7(),
     )
 
 

@@ -153,9 +153,7 @@ async def test_create_subscription_with_nonexistent_user_fails(
     await database.insert_products(product)
     await database.insert_users(make_user())
 
-    subscription_with_nonexistent_user = make_subscription(
-        product_id=product.id, user_id=uuid7()
-    )
+    subscription_with_nonexistent_user = make_subscription(product_id=product.id)
     response = await client.post(
         "/subscriptions/",
         json={
@@ -184,9 +182,7 @@ async def test_create_subscription_with_nonexistent_product_fails(
     user = make_user()
     await database.insert_users(user)
 
-    subscription_with_nonexistent_product = make_subscription(
-        product_id=uuid7(), user_id=user.id
-    )
+    subscription_with_nonexistent_product = make_subscription(user_id=user.id)
     response = await client.post(
         "/subscriptions/",
         json={
@@ -512,7 +508,7 @@ async def test_update_subscription_with_nonexistent_user_fails(
     await database.insert_subscriptions(subscription)
 
     subscription_with_nonexistent_user = make_subscription(
-        id_=subscription.id, product_id=product.id, user_id=uuid7()
+        id_=subscription.id, product_id=product.id
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
@@ -550,7 +546,7 @@ async def test_update_subscription_with_nonexistent_product_fails(
     await database.insert_subscriptions(subscription)
 
     subscription_with_nonexistent_product = make_subscription(
-        id_=subscription.id, product_id=uuid7(), user_id=user.id
+        id_=subscription.id, user_id=user.id
     )
     response = await client.put(
         f"/subscriptions/{subscription.id}",
