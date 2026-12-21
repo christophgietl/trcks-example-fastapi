@@ -113,7 +113,9 @@ async def read_subscription_by_id(
 ) -> SubscriptionResponse:
     result = (
         await Wrapper(id_)
-        .map_to_awaitable_result(subscription_service.read_subscription_by_id)
+        .map_to_awaitable_result(
+            subscription_service.read_subscription_with_product_by_id
+        )
         .map_success(SubscriptionResponse.from_subscription_with_product)
         .core
     )
@@ -134,7 +136,7 @@ async def read_subscriptions(
     subscription_service: SubscriptionServiceDep,
 ) -> tuple[SubscriptionResponse, ...]:
     return await (
-        AwaitableTupleWrapper(subscription_service.read_subscriptions())
+        AwaitableTupleWrapper(subscription_service.read_subscriptions_with_products())
         .map(SubscriptionResponse.from_subscription_with_product)
         .core
     )

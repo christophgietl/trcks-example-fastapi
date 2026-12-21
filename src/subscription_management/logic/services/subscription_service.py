@@ -30,7 +30,6 @@ if TYPE_CHECKING:
     from subscription_management.data_structures.domain.product import Product
     from subscription_management.data_structures.domain.subscription import (
         SubscriptionUpdate,
-        SubscriptionWithProductAndUser,
     )
     from subscription_management.data_structures.domain.subscription_error import (
         SubscriptionWithIdAlreadyExistsError,
@@ -72,7 +71,7 @@ class SubscriptionService:
 
     @staticmethod
     def _merge_with_update(
-        before: SubscriptionWithProductAndUser, update: SubscriptionUpdate
+        before: SubscriptionWithUserIdAndProductId, update: SubscriptionUpdate
     ) -> SubscriptionWithUserIdAndProductId:
         return SubscriptionWithUserIdAndProductId(
             id=before.id,
@@ -82,10 +81,10 @@ class SubscriptionService:
                 else update.is_active
             ),
             user_id=(
-                before.user.id if update.user_id is DO_NOT_UPDATE else update.user_id
+                before.user_id if update.user_id is DO_NOT_UPDATE else update.user_id
             ),
             product_id=(
-                before.product.id
+                before.product_id
                 if update.product_id is DO_NOT_UPDATE
                 else update.product_id
             ),
@@ -104,16 +103,6 @@ class SubscriptionService:
                 subscription=subscription,
             )
             .core
-        )
-
-    @staticmethod
-    def _to_subscription_with_product(
-        subscription: SubscriptionWithProductAndUser,
-    ) -> SubscriptionWithProduct:
-        return SubscriptionWithProduct(
-            id=subscription.id,
-            is_active=subscription.is_active,
-            product=subscription.product,
         )
 
     def create_subscription(
@@ -138,20 +127,15 @@ class SubscriptionService:
     ) -> AwaitableResult[SubscriptionWithIdDoesNotExistError, SubscriptionWithProduct]:
         return self._subscription_repository.delete_subscription(id_)
 
-    def read_subscription_by_id(
+    def read_subscription_with_product_by_id(
         self, id_: UUID
     ) -> AwaitableResult[SubscriptionWithIdDoesNotExistError, SubscriptionWithProduct]:
-        return (
-            Wrapper(id_)
-            .map_to_awaitable_result(
-                self._subscription_repository.read_subscription_by_id
-            )
-            .map_success(self._to_subscription_with_product)
-            .core
-        )
+        return self._subscription_repository.read_subscription_with_product_by_id(id_)
 
-    def read_subscriptions(self) -> AwaitableTuple[SubscriptionWithProduct]:
-        return self._subscription_repository.read_subscriptions()
+    def read_subscriptions_with_products(
+        self,
+    ) -> AwaitableTuple[SubscriptionWithProduct]:
+        return self._subscription_repository.read_subscriptions_with_products()
 
     def update_subscription(
         self, update: SubscriptionUpdate
