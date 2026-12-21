@@ -30,8 +30,10 @@ async def database_helper(session: AsyncSession) -> DatabaseHelper:
 async def engine(_database_url: str) -> AsyncGenerator[AsyncEngine]:
     engine = await create_and_initialize_async_engine(_database_url)
     await engine.dispose()  # makes the tests start with new and unused connections
-    yield engine
-    await engine.dispose()
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
 
 
 @pytest.fixture
