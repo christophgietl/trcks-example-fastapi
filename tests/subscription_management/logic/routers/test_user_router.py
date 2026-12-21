@@ -386,6 +386,32 @@ async def test_update_user_modifies_user_in_database(
     )
 
 
+async def test_update_user_with_empty_body_succeeds(
+    client: AsyncClient,
+    database_helper: DatabaseHelper,
+) -> None:
+    user = make_user()
+    await database_helper.insert_users(user)
+
+    response = await client.put(f"/users/{user.id}", json={})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {
+        "id": str(user.id),
+        "email": user.email,
+        "subscriptions": [],
+    }
+
+    users_in_database = await database_helper.select_users()
+    assert users_in_database == (
+        UserWithSubscriptionsWithProducts(
+            id=user.id,
+            email=user.email,
+            subscriptions_with_products=(),
+        ),
+    )
+
+
 async def test_update_user_with_nonexistent_id_fails(
     client: AsyncClient,
     database_helper: DatabaseHelper,

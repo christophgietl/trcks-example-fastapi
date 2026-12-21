@@ -2,7 +2,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, final
 
 from fastapi import Depends
+from trcks.oop import Wrapper
 
+from subscription_management.data_structures.domain.do_not_update import (
+    DO_NOT_UPDATE,
+)
+from subscription_management.data_structures.domain.user import User
 from subscription_management.logic.repositories.user_repository import (
     UserRepositoryDep,  # noqa: TC001
 )
@@ -13,7 +18,7 @@ if TYPE_CHECKING:
     from trcks import AwaitableResult, AwaitableTuple
 
     from subscription_management.data_structures.domain.user import (
-        User,
+        UserUpdate,
         UserWithSubscriptionsWithProducts,
     )
     from subscription_management.data_structures.domain.user_error import (
@@ -32,6 +37,17 @@ type UserServiceDep = Annotated[UserService, Depends()]
 class UserService:
     _user_repository: UserRepositoryDep
 
+    @staticmethod
+    def _merge_with_update(before: User, user_update: UserUpdate) -> User:
+        return User(
+            id=before.id,
+            email=(
+                before.email
+                if user_update.email is DO_NOT_UPDATE
+                else user_update.email
+            ),
+        )
+
     def create_user(
         self, user: User
     ) -> AwaitableResult[
@@ -47,27 +63,35 @@ class UserService:
     ]:
         return self._user_repository.delete_user(id_)
 
-    def read_user_by_email(
+    def read_user_with_subscriptions_by_email(
         self, email: str
     ) -> AwaitableResult[
         UserWithEmailDoesNotExistError, UserWithSubscriptionsWithProducts
     ]:
-        return self._user_repository.read_user_by_email(email)
+        return self._user_repository.read_user_with_subscriptions_by_email(email)
 
-    def read_user_by_id(
+    def read_user_with_subscriptions_by_id(
         self, id_: UUID
     ) -> AwaitableResult[
         UserWithIdDoesNotExistError, UserWithSubscriptionsWithProducts
     ]:
-        return self._user_repository.read_user_by_id(id_)
+        return self._user_repository.read_user_with_subscriptions_by_id(id_)
 
-    def read_users(self) -> AwaitableTuple[UserWithSubscriptionsWithProducts]:
-        return self._user_repository.read_users()
+    def read_users_with_subscriptions(
+        self,
+    ) -> AwaitableTuple[UserWithSubscriptionsWithProducts]:
+        return self._user_repository.read_users_with_subscriptions()
 
     def update_user(
-        self, user: User
+        self, user_update: UserUpdate
     ) -> AwaitableResult[
         UserWithEmailAlreadyExistsError | UserWithIdDoesNotExistError,
         UserWithSubscriptionsWithProducts,
     ]:
-        return self._user_repository.update_user(user)
+        return (
+            Wrapper(user_update.id)
+            .map_to_awaitable_result(self._user_repository.read_user_by_id)
+            .map_success(self._merge_with_update, user_update=user_update)
+            .map_success_to_awaitable_result(self._user_repository.update_user)
+            .core
+        )

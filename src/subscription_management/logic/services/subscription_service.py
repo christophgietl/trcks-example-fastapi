@@ -4,9 +4,16 @@ from typing import TYPE_CHECKING, Annotated, assert_never, final
 from fastapi import Depends
 from trcks.oop import Wrapper
 
+from subscription_management.data_structures.domain.do_not_update import (
+    DO_NOT_UPDATE,
+)
 from subscription_management.data_structures.domain.product_error import (
     ProductNotSubscribableBecauseStatusError,
     ProductWithIdDoesNotExistError,
+)
+from subscription_management.data_structures.domain.subscription import (
+    SubscriptionWithProduct,
+    SubscriptionWithUserIdAndProductId,
 )
 from subscription_management.logic.repositories.product_repository import (
     ProductRepositoryDep,  # noqa: TC001
@@ -22,8 +29,7 @@ if TYPE_CHECKING:
 
     from subscription_management.data_structures.domain.product import Product
     from subscription_management.data_structures.domain.subscription import (
-        SubscriptionWithProduct,
-        SubscriptionWithUserIdAndProductId,
+        SubscriptionUpdate,
     )
     from subscription_management.data_structures.domain.subscription_error import (
         SubscriptionWithIdAlreadyExistsError,
@@ -63,6 +69,27 @@ class SubscriptionService:
             case _:  # pragma: no cover
                 assert_never(product.status)  # pyright: ignore[reportUnreachable]
 
+    @staticmethod
+    def _merge_with_update(
+        before: SubscriptionWithUserIdAndProductId, update: SubscriptionUpdate
+    ) -> SubscriptionWithUserIdAndProductId:
+        return SubscriptionWithUserIdAndProductId(
+            id=before.id,
+            is_active=(
+                before.is_active
+                if update.is_active is DO_NOT_UPDATE
+                else update.is_active
+            ),
+            user_id=(
+                before.user_id if update.user_id is DO_NOT_UPDATE else update.user_id
+            ),
+            product_id=(
+                before.product_id
+                if update.product_id is DO_NOT_UPDATE
+                else update.product_id
+            ),
+        )
+
     def _read_product_and_ensure_status_is_published(
         self, subscription: SubscriptionWithUserIdAndProductId
     ) -> AwaitableResult[
@@ -100,16 +127,18 @@ class SubscriptionService:
     ) -> AwaitableResult[SubscriptionWithIdDoesNotExistError, SubscriptionWithProduct]:
         return self._subscription_repository.delete_subscription(id_)
 
-    def read_subscription_by_id(
+    def read_subscription_with_product_by_id(
         self, id_: UUID
     ) -> AwaitableResult[SubscriptionWithIdDoesNotExistError, SubscriptionWithProduct]:
-        return self._subscription_repository.read_subscription_by_id(id_)
+        return self._subscription_repository.read_subscription_with_product_by_id(id_)
 
-    def read_subscriptions(self) -> AwaitableTuple[SubscriptionWithProduct]:
-        return self._subscription_repository.read_subscriptions()
+    def read_subscriptions_with_products(
+        self,
+    ) -> AwaitableTuple[SubscriptionWithProduct]:
+        return self._subscription_repository.read_subscriptions_with_products()
 
     def update_subscription(
-        self, subscription: SubscriptionWithUserIdAndProductId
+        self, update: SubscriptionUpdate
     ) -> AwaitableResult[
         _ProductNotSubscribableError
         | SubscriptionWithIdDoesNotExistError
@@ -117,8 +146,14 @@ class SubscriptionService:
         SubscriptionWithProduct,
     ]:
         return (
-            Wrapper(subscription)
-            .map_to_awaitable_result(self._read_product_and_ensure_status_is_published)
+            Wrapper(update.id)
+            .map_to_awaitable_result(
+                self._subscription_repository.read_subscription_by_id
+            )
+            .map_success(self._merge_with_update, update=update)
+            .map_success_to_awaitable_result(
+                self._read_product_and_ensure_status_is_published
+            )
             .map_success_to_awaitable_result(
                 self._subscription_repository.update_subscription
             )

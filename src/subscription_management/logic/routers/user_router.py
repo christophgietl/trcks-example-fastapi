@@ -87,7 +87,7 @@ async def delete_user(id_: UUID, user_service: UserServiceDep) -> None:
 async def read_user_by_email(email: str, user_service: UserServiceDep) -> UserResponse:
     result = (
         await Wrapper(email)
-        .map_to_awaitable_result(user_service.read_user_by_email)
+        .map_to_awaitable_result(user_service.read_user_with_subscriptions_by_email)
         .map_success(UserResponse.from_user_with_subscriptions_with_products)
         .core
     )
@@ -111,7 +111,7 @@ async def read_user_by_email(email: str, user_service: UserServiceDep) -> UserRe
 async def read_user_by_id(id_: UUID, user_service: UserServiceDep) -> UserResponse:
     result = (
         await Wrapper(id_)
-        .map_to_awaitable_result(user_service.read_user_by_id)
+        .map_to_awaitable_result(user_service.read_user_with_subscriptions_by_id)
         .map_success(UserResponse.from_user_with_subscriptions_with_products)
         .core
     )
@@ -130,7 +130,7 @@ async def read_user_by_id(id_: UUID, user_service: UserServiceDep) -> UserRespon
 @user_router.get("/", tags=["Products", "Subscriptions"])
 async def read_users(user_service: UserServiceDep) -> tuple[UserResponse, ...]:
     return await (
-        AwaitableTupleWrapper(user_service.read_users())
+        AwaitableTupleWrapper(user_service.read_users_with_subscriptions())
         .map(UserResponse.from_user_with_subscriptions_with_products)
         .core
     )
@@ -154,7 +154,7 @@ async def update_user(
 ) -> UserResponse:
     result = (
         await Wrapper(id_)
-        .map(put_user_request.to_user)
+        .map(put_user_request.to_user_update)
         .map_to_awaitable_result(user_service.update_user)
         .map_success(UserResponse.from_user_with_subscriptions_with_products)
         .core

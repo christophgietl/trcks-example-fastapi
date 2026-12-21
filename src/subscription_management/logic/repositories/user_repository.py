@@ -82,7 +82,15 @@ class UserRepository:
             return "failure", UserWithIdDoesNotExistError(id=id_)
         return "success", user_model
 
-    async def _read_user_by_email(
+    async def _read_user_by_id(
+        self, id_: UUID
+    ) -> Result[UserWithIdDoesNotExistError, UserModel]:
+        user_model = await self._session.get(UserModel, id_)
+        if user_model is None:
+            return "failure", UserWithIdDoesNotExistError(id=id_)
+        return "success", user_model
+
+    async def _read_user_with_subscriptions_by_email(
         self, email: str
     ) -> Result[UserWithEmailDoesNotExistError, UserModel]:
         statement = (
@@ -95,7 +103,7 @@ class UserRepository:
             return "failure", UserWithEmailDoesNotExistError(email=email)
         return "success", user_model
 
-    async def _read_user_by_id(
+    async def _read_user_with_subscriptions_by_id(
         self, id_: UUID
     ) -> Result[UserWithIdDoesNotExistError, UserModel]:
         user_model = await self._session.get(
@@ -107,7 +115,7 @@ class UserRepository:
             return "failure", UserWithIdDoesNotExistError(id=id_)
         return "success", user_model
 
-    async def _read_users(self) -> tuple[UserModel, ...]:
+    async def _read_users_with_subscriptions(self) -> tuple[UserModel, ...]:
         statement = (
             select(UserModel).options(self._LOADER_OPTION).order_by(UserModel.id)
         )
@@ -160,33 +168,45 @@ class UserRepository:
             .core
         )
 
-    def read_user_by_email(
+    def read_user_by_id(
+        self, id_: UUID
+    ) -> AwaitableResult[UserWithIdDoesNotExistError, User]:
+        return (
+            Wrapper(id_)
+            .map_to_awaitable_result(self._read_user_by_id)
+            .map_success(UserModel.to_user)
+            .core
+        )
+
+    def read_user_with_subscriptions_by_email(
         self, email: str
     ) -> AwaitableResult[
         UserWithEmailDoesNotExistError, UserWithSubscriptionsWithProducts
     ]:
         return (
             Wrapper(email)
-            .map_to_awaitable_result(self._read_user_by_email)
+            .map_to_awaitable_result(self._read_user_with_subscriptions_by_email)
             .map_success(UserModel.to_user_with_subscriptions_with_products)
             .core
         )
 
-    def read_user_by_id(
+    def read_user_with_subscriptions_by_id(
         self, id_: UUID
     ) -> AwaitableResult[
         UserWithIdDoesNotExistError, UserWithSubscriptionsWithProducts
     ]:
         return (
             Wrapper(id_)
-            .map_to_awaitable_result(self._read_user_by_id)
+            .map_to_awaitable_result(self._read_user_with_subscriptions_by_id)
             .map_success(UserModel.to_user_with_subscriptions_with_products)
             .core
         )
 
-    def read_users(self) -> AwaitableTuple[UserWithSubscriptionsWithProducts]:
+    def read_users_with_subscriptions(
+        self,
+    ) -> AwaitableTuple[UserWithSubscriptionsWithProducts]:
         return (
-            AwaitableTupleWrapper(self._read_users())
+            AwaitableTupleWrapper(self._read_users_with_subscriptions())
             .map(UserModel.to_user_with_subscriptions_with_products)
             .core
         )
