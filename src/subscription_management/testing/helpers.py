@@ -132,4 +132,4 @@ class DatabaseHelper:
     async def select_users(self) -> tuple[UserWithSubscriptionsWithProducts, ...]:
         async with self._session.begin():
             user_repository = UserRepository(self._session)
-            return await user_repository.read_users()
+            return await user_repository.read_users_with_subscriptions()

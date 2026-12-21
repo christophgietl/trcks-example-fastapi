@@ -37,20 +37,8 @@ type UserServiceDep = Annotated[UserService, Depends()]
 class UserService:
     _user_repository: UserRepositoryDep
 
-    def _add_old_user(
-        self, user_update: UserUpdate
-    ) -> AwaitableResult[UserWithIdDoesNotExistError, User]:
-        return (
-            Wrapper(user_update.id)
-            .map_to_awaitable_result(self._user_repository.read_user_by_id)
-            .map_success(self._merge_user_update, user_update=user_update)
-            .core
-        )
-
     @staticmethod
-    def _merge_user_update(
-        before: UserWithSubscriptionsWithProducts, user_update: UserUpdate
-    ) -> User:
+    def _merge_with_update(before: User, user_update: UserUpdate) -> User:
         return User(
             id=before.id,
             email=(
@@ -75,22 +63,24 @@ class UserService:
     ]:
         return self._user_repository.delete_user(id_)
 
-    def read_user_by_email(
+    def read_user_with_subscriptions_by_email(
         self, email: str
     ) -> AwaitableResult[
         UserWithEmailDoesNotExistError, UserWithSubscriptionsWithProducts
     ]:
-        return self._user_repository.read_user_by_email(email)
+        return self._user_repository.read_user_with_subscriptions_by_email(email)
 
-    def read_user_by_id(
+    def read_user_with_subscriptions_by_id(
         self, id_: UUID
     ) -> AwaitableResult[
         UserWithIdDoesNotExistError, UserWithSubscriptionsWithProducts
     ]:
-        return self._user_repository.read_user_by_id(id_)
+        return self._user_repository.read_user_with_subscriptions_by_id(id_)
 
-    def read_users(self) -> AwaitableTuple[UserWithSubscriptionsWithProducts]:
-        return self._user_repository.read_users()
+    def read_users_with_subscriptions(
+        self,
+    ) -> AwaitableTuple[UserWithSubscriptionsWithProducts]:
+        return self._user_repository.read_users_with_subscriptions()
 
     def update_user(
         self, user_update: UserUpdate
@@ -99,8 +89,9 @@ class UserService:
         UserWithSubscriptionsWithProducts,
     ]:
         return (
-            Wrapper(user_update)
-            .map_to_awaitable_result(self._add_old_user)
+            Wrapper(user_update.id)
+            .map_to_awaitable_result(self._user_repository.read_user_by_id)
+            .map_success(self._merge_with_update, user_update=user_update)
             .map_success_to_awaitable_result(self._user_repository.update_user)
             .core
         )
