@@ -7,7 +7,7 @@ dev = [
     "anyio==4.16.0", # provides pytest plugin for testing async code
     "asgi-lifespan==2.1.0", # provides LifespanManager for running the app lifespan in tests
     "httpx2==2.18.1", # provides ASGITransport and AsyncClient used for testing
-    "import-linter==2.17",
+    "import-linter==2.18",
     "library-skills==0.0.22",
     "pre-commit==4.7.0",
     "pyright[nodejs]==1.1.414",
@@ -21,7 +21,7 @@ classifiers = [
     "Private :: Do Not Upload",
 ]
 dependencies = [
-    "fastapi==0.168.1",
+    "fastapi==0.168.3",
     "fastapi-cli==0.0.34",
     "pydantic==2.14.4",
     "sqlalchemy[aiosqlite]==2.1.10",
