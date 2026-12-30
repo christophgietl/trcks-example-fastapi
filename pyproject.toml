@@ -6,7 +6,7 @@ requires = ["uv_build<1"] # check tool.uv.required-version for tighter version c
 dev = [
     "anyio==4.16.0", # provides pytest plugin for testing async code
     "asgi-lifespan==2.1.0", # provides LifespanManager for running the app lifespan in tests
-    "httpx2==2.18.1", # provides ASGITransport and AsyncClient used for testing
+    "httpx2==2.18.2", # provides ASGITransport and AsyncClient used for testing
     "import-linter==2.18",
     "library-skills==0.0.22",
     "pre-commit==4.7.0",
