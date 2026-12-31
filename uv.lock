@@ -349,16 +349,16 @@ wheels = [
 
 [[package]]
 name = "library-skills"
-version = "0.0.22"
+version = "0.0.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyyaml" },
     { name = "rich-toolkit" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1a/3f/537c5e4c056bf22252990bfe7ffce79036c52e2ecabc32c0ee05eff7fe23/library_skills-0.0.22.tar.gz", hash = "sha256:6b21db03d29d501e0e10d6c67eb05398549b1208a929d6581593fc551c183533", size = 53143, upload-time = "2026-12-14T18:16:16.494Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ee/fe/4d2d1c8b5bee2359823803501fea7c9e6d078f46aaa12dcc9bd1f516ac4f/library_skills-0.0.23.tar.gz", hash = "sha256:6d769c37f8d32999ce313432834dce8570d6423275f7b4e8709eb2599b746afd", size = 53470, upload-time = "2026-12-24T11:36:25.854Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/30/d9/62567049caae0929984ab247fb9176bde4fd8a31bc56a4087c47c4a16dff/library_skills-0.0.22-py3-none-any.whl", hash = "sha256:d2cf26172fd3fe5e823d0793085557e67ba017fb43f60ed65912abcaa4c43627", size = 29164, upload-time = "2026-12-14T18:16:15.652Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/4d/4fcc528b699d447f99ada100296f8461c27808e81debb096e2b3f4d4b403/library_skills-0.0.23-py3-none-any.whl", hash = "sha256:629cc2e9b9249b12918448dc04fcf9ad3cbd8e6e91fdf0b0d590eba6f9bc1799", size = 29204, upload-time = "2026-12-24T11:36:24.938Z" },
 ]
 
 [[package]]
@@ -758,7 +758,7 @@ dev = [
     { name = "asgi-lifespan", specifier = "==2.1.0" },
     { name = "httpx2", specifier = "==2.18.2" },
     { name = "import-linter", specifier = "==2.18" },
-    { name = "library-skills", specifier = "==0.0.22" },
+    { name = "library-skills", specifier = "==0.0.23" },
     { name = "pre-commit", specifier = "==4.7.0" },
     { name = "pyright", extras = ["nodejs"], specifier = "==1.1.414" },
     { name = "pytest", specifier = "==9.2.0" },
